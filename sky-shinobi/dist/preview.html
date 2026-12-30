@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <title>浮空忍譚 · 1:1 白貓單手劍風×月牙必殺實機預覽</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #23491c;
+        font-family: 'Noto Sans TC', 'Microsoft JhengHei', system-ui, sans-serif;
+        color: #fff;
+      }
+      #viewport {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+      }
+
+      /* Moody twilight arena dimmer during S1/S2 so black-crimson/cyan VFX pop like 4:37! */
+      .arena-dimmer {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 18;
+        background: radial-gradient(circle at 50% 45%, rgba(45, 12, 16, 0.14), rgba(14, 8, 12, 0.56));
+        opacity: 0;
+        transition: opacity 0.18s;
+      }
+      .arena-dimmer.show {
+        opacity: 1;
+      }
+
+      /* Dramatic radial speedlines overlay during S1 close-up cut-in */
+      .speedlines-fx {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 21;
+        opacity: 0;
+        background: repeating-conic-gradient(
+          from 0deg,
+          rgba(255, 255, 255, 0.34) 0deg 3deg,
+          rgba(244, 63, 94, 0.16) 3deg 8deg,
+          transparent 8deg 14deg
+        );
+        -webkit-mask-image: radial-gradient(circle, transparent 20%, black 76%);
+        mask-image: radial-gradient(circle, transparent 20%, black 76%);
+        transition: opacity 0.16s;
+      }
+      .speedlines-fx.show {
+        opacity: 1;
+      }
+
+      /* Top-Left: Clean Pause button + Skill Hit Combo Meter */
+      .hud-top-left {
+        position: fixed;
+        top: max(10px, env(safe-area-inset-top));
+        left: 10px;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 6px;
+        z-index: 25;
+      }
+      .pause-btn {
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
+        border: 2px solid rgba(255, 255, 255, 0.85);
+        background: rgba(255, 255, 255, 0.25);
+        backdrop-filter: blur(4px);
+        color: #fff;
+        font-size: 16px;
+        font-weight: 900;
+        letter-spacing: 2px;
+        cursor: pointer;
+        box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+      }
+      .combo-meter {
+        pointer-events: none;
+        opacity: 0;
+        transform: translateX(-16px);
+        transition: opacity 0.2s, transform 0.2s;
+      }
+      .combo-meter.show {
+        opacity: 1;
+        transform: translateX(0);
+      }
+      .combo-pill {
+        background: linear-gradient(90deg, rgba(190, 18, 60, 0.9), rgba(249, 115, 22, 0.72), transparent);
+        padding: 3px 14px 3px 8px;
+        border-radius: 6px;
+        font-size: 11px;
+        font-weight: 900;
+        color: #fff;
+        text-shadow: 0 1px 3px #000;
+      }
+      .combo-pill strong {
+        font-size: 19px;
+        color: #fef08a;
+        margin: 0 3px;
+        -webkit-text-stroke: 0.8px #7c2d12;
+      }
+      .combo-boost {
+        margin-top: 2px;
+        font-size: 12px;
+        font-weight: 900;
+        color: #fde047;
+        -webkit-text-stroke: 0.7px #7c2d12;
+        text-shadow: 0 2px 0 #451a03;
+      }
+
+      /* Top-Center Gold-Framed Boss HP Bar (Lv.500 蒼翼飛龍) */
+      .boss-bar-wrap {
+        position: fixed;
+        top: calc(max(10px, env(safe-area-inset-top)) + 2px);
+        left: 50%;
+        transform: translateX(-50%);
+        width: min(220px, 52vw);
+        background: linear-gradient(180deg, #b07f38, #634016);
+        border: 2.5px solid #f7d682;
+        border-radius: 9px;
+        padding: 4px 7px;
+        box-shadow: 0 0 0 1.5px #422508, 0 5px 14px rgba(0, 0, 0, 0.55);
+        z-index: 26;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.25s;
+      }
+      .boss-bar-wrap.show {
+        opacity: 1;
+      }
+      .boss-bar-head {
+        display: flex;
+        justify-content: space-between;
+        font-size: 10px;
+        font-weight: 900;
+        color: #fef08a;
+        text-shadow: 0 1px 2px #000;
+        margin-bottom: 2px;
+      }
+      .boss-track {
+        height: 10px;
+        background: #1b1111;
+        border: 1px solid #eab308;
+        border-radius: 99px;
+        overflow: hidden;
+      }
+      .boss-fill {
+        height: 100%;
+        width: 100%;
+        background: linear-gradient(180deg, #fb7185, #dc2626 60%, #7f1d1d);
+        transition: width 0.2s;
+      }
+
+      /* Top-Right Co-op Ally Portrait (exact `final_step_837.png` Gojo slot!) */
+      .hud-top-right {
+        position: fixed;
+        top: max(10px, env(safe-area-inset-top));
+        right: 10px;
+        z-index: 25;
+        pointer-events: none;
+      }
+      .ally-chip {
+        width: 54px;
+        height: 54px;
+        border-radius: 50%;
+        border: 3px solid #f4cf7a;
+        box-shadow: 0 0 0 2px #5c3a10, 0 4px 12px rgba(0, 0, 0, 0.5);
+        overflow: hidden;
+        background: #1e293b;
+        position: relative;
+      }
+      .ally-chip img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      .ally-chip::after {
+        content: '';
+        position: absolute;
+        left: 6px;
+        right: 6px;
+        bottom: 3px;
+        height: 5px;
+        border-radius: 99px;
+        background: #4ade80;
+        border: 1px solid #14532d;
+      }
+
+      /* Top Toast */
+      .rune-toast {
+        position: fixed;
+        top: calc(max(10px, env(safe-area-inset-top)) + 56px);
+        left: 50%;
+        transform: translateX(-50%) translateY(-96px);
+        background: rgba(15, 23, 42, 0.88);
+        border: 1.5px solid rgba(251, 191, 36, 0.8);
+        border-radius: 999px;
+        padding: 6px 16px;
+        font-size: 12px;
+        font-weight: 900;
+        color: #fef08a;
+        white-space: nowrap;
+        z-index: 30;
+        transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+        pointer-events: none;
+      }
+      .rune-toast.show {
+        transform: translateX(-50%) translateY(0);
+      }
+
+      /* === ENLARGED PURE ONE-HANDED BOTTOM HUD & BIG GOLD MINIMAP (ZERO SKILL BUTTONS!) === */
+      .hud-bottom-wrap {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: max(5px, env(safe-area-inset-bottom));
+        padding: 0 6px;
+        max-width: 520px;
+        margin: 0 auto;
+        z-index: 25;
+        pointer-events: none;
+      }
+      .hud-bottom-toprow {
+        display: flex;
+        align-items: flex-end;
+        justify-content: flex-start;
+        gap: 10px;
+        padding: 0 6px;
+        margin-bottom: -10px;
+        position: relative;
+        z-index: 27;
+      }
+      .cam-btn {
+        pointer-events: auto;
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        border: 2.5px solid #fef08a;
+        background: radial-gradient(circle at 35% 30%, #38bdf8, #0284c7 70%);
+        color: #fef08a;
+        font-size: 19px;
+        cursor: pointer;
+        box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .cam-btn.active {
+        background: radial-gradient(circle at 35% 30%, #fb923c, #dc2626 70%);
+        border-color: #fff;
+      }
+      .partner-pill {
+        pointer-events: auto;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        background: linear-gradient(180deg, #fff8e1, #e8c78a);
+        border: 2.5px solid #c9903b;
+        border-radius: 11px 11px 4px 4px;
+        padding: 4px 12px 5px 5px;
+        box-shadow: 0 3px 8px rgba(0, 0, 0, 0.4);
+        cursor: pointer;
+      }
+      .partner-pill img {
+        width: 38px;
+        height: 38px;
+        border-radius: 50%;
+        border: 2px solid #eab308;
+        object-fit: cover;
+      }
+      .partner-meta {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+      .partner-meta span {
+        font-size: 12px;
+        font-weight: 900;
+        color: #451a03;
+        line-height: 1;
+      }
+      .partner-mini-bar {
+        width: 64px;
+        height: 6px;
+        background: #22c55e;
+        border: 1px solid #14532d;
+        border-radius: 99px;
+      }
+
+      /* Enlarged Antique-Gold Parchment Plate + Bigger Bottom-Right Gold Minimap! */
+      .hud-bottom-main {
+        display: flex;
+        align-items: flex-end;
+        position: relative;
+      }
+      .main-stat-plate {
+        flex: 1;
+        margin-right: -28px;
+        padding: 12px 34px 9px 9px;
+        background: linear-gradient(180deg, #f8e5b6, #cfa054 55%, #9c6a27);
+        border: 3.5px solid #f7dc8e;
+        border-radius: 16px;
+        box-shadow: 0 0 0 2px #52310b, 0 6px 18px rgba(0, 0, 0, 0.58);
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        pointer-events: auto;
+      }
+      .leader-avatar {
+        width: 78px;
+        height: 78px;
+        flex-shrink: 0;
+        border-radius: 50%;
+        border: 4px solid #fef08a;
+        box-shadow: 0 0 0 2.5px #633a0d, 0 4px 12px rgba(0, 0, 0, 0.55);
+        overflow: hidden;
+        background: #1e293b;
+      }
+      .leader-avatar img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: center 12%;
+      }
+      .bars-col {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+      }
+      .bar-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .bar-label {
+        width: 26px;
+        font-size: 13px;
+        font-weight: 900;
+        color: #451a03;
+        text-shadow: 0 1px 0 rgba(255, 255, 255, 0.65);
+      }
+      .bar-track {
+        flex: 1;
+        height: 21px;
+        background: #1b1410;
+        border: 2px solid #f7dc8e;
+        border-radius: 999px;
+        overflow: hidden;
+        position: relative;
+        box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.65);
+      }
+      .bar-fill-hp {
+        height: 100%;
+        width: 100%;
+        background: linear-gradient(180deg, #bef264, #22c55e 52%, #15803d);
+        transition: width 0.2s;
+      }
+      .bar-fill-sp {
+        height: 100%;
+        width: 100%;
+        background: linear-gradient(180deg, #f5d0fe, #e879f9 45%, #c026d3 85%);
+        transition: width 0.2s;
+      }
+      .bar-val {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        padding-right: 8px;
+        font-size: 12.5px;
+        font-weight: 900;
+        color: #fff;
+        text-shadow: 0 1.5px 2px #000;
+      }
+      .loot-strip {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 2px 6px 0;
+        font-size: 13px;
+        font-weight: 900;
+        color: #fffbeb;
+        text-shadow: 0 1.5px 2px #3b2313;
+      }
+
+      /* Bigger Bottom-Right Gold-Rimmed Circular Live Minimap (116px!) */
+      .minimap-frame {
+        width: 116px;
+        height: 116px;
+        flex-shrink: 0;
+        border-radius: 50%;
+        border: 5px solid #f4cf7a;
+        box-shadow: 0 0 0 2.5px #5c3a10, 0 6px 18px rgba(0, 0, 0, 0.58), inset 0 0 8px rgba(0, 0, 0, 0.45);
+        background: #274821;
+        overflow: hidden;
+        position: relative;
+        z-index: 28;
+        pointer-events: auto;
+      }
+      #minimapCanvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+
+      /* Fullscreen Pure One-Handed PuniCon + Hold-to-Cast 2-Skill Track Canvas */
+      #puniconLayer {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 29;
+      }
+
+      /* Floating 2D Damage, Critical, Weakness & Heal Popups */
+      #damageLayer {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 24;
+        overflow: hidden;
+      }
+      .dmg-pop {
+        position: absolute;
+        font-weight: 900;
+        transform: translate(-50%, -50%);
+        animation: popRise 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        white-space: nowrap;
+        text-align: center;
+      }
+      .dmg-pop .crit-tag {
+        display: block;
+        font-size: 11px;
+        font-style: italic;
+        color: #fde047;
+        -webkit-text-stroke: 0.6px #7c2d12;
+        margin-bottom: -4px;
+      }
+      .dmg-pop.hit {
+        font-size: 25px;
+        color: #fef08a;
+        -webkit-text-stroke: 1.6px #7c2d12;
+        text-shadow: 0 3px 0 #451a03;
+      }
+      .dmg-pop.crit {
+        font-size: 34px;
+        color: #ffffff;
+        -webkit-text-stroke: 2px #991b1b;
+        text-shadow: 0 3px 0 #450a0a, 0 0 16px rgba(244, 63, 94, 0.95);
+      }
+      .dmg-pop.heal {
+        font-size: 23px;
+        color: #4ade80;
+        -webkit-text-stroke: 1.5px #052e16;
+        text-shadow: 0 2px 0 #052e16;
+      }
+      @keyframes popRise {
+        0% {
+          opacity: 0;
+          transform: translate(-50%, -30%) scale(0.55);
+        }
+        18% {
+          opacity: 1;
+          transform: translate(-50%, -62%) scale(1.18);
+        }
+        100% {
+          opacity: 0;
+          transform: translate(-50%, -152%) scale(0.92);
+        }
+      }
+
+      /* Diagonal Anime Skill Cut-In (Black-Crimson Bleach style for S1 / Black-Cyan for S2!) */
+      .skill-cutin {
+        position: fixed;
+        right: -460px;
+        bottom: 138px;
+        width: 350px;
+        height: 112px;
+        background: repeating-linear-gradient(
+          -18deg,
+          #09090d 0px,
+          #09090d 16px,
+          #e11d48 16px,
+          #e11d48 24px
+        );
+        border-top: 4px solid #fef08a;
+        border-bottom: 4px solid #881337;
+        transform: skewX(-16deg);
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 0 18px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
+        z-index: 32;
+        transition: right 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        pointer-events: none;
+      }
+      .skill-cutin.s2-style {
+        background: repeating-linear-gradient(
+          -18deg,
+          #09090d 0px,
+          #09090d 16px,
+          #0ea5e9 16px,
+          #0ea5e9 24px
+        );
+        border-bottom-color: #0c4a6e;
+      }
+      .skill-cutin.show {
+        right: -18px;
+      }
+      .skill-cutin img {
+        width: 82px;
+        height: 82px;
+        border-radius: 50%;
+        border: 3px solid #fef08a;
+        object-fit: cover;
+        transform: skewX(16deg);
+      }
+      .skill-cutin .cut-title {
+        transform: skewX(16deg);
+        font-size: 21px;
+        font-weight: 900;
+        color: #fff;
+        text-shadow: 0 3px 0 #09090d, 0 0 14px rgba(244, 63, 94, 0.95);
+      }
+
+      /* Purple-Gold Winged BOSS APPEARS & MISSION COMPLETE Banner (from 5:40!) */
+      .stage-banner {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.25s;
+        z-index: 35;
+      }
+      .stage-banner.show {
+        opacity: 1;
+      }
+      .hazard-tape {
+        width: 100%;
+        padding: 6px 0;
+        text-align: center;
+        font-size: 13px;
+        font-weight: 900;
+        letter-spacing: 6px;
+        color: #fff;
+        background: repeating-linear-gradient(-45deg, #b91c1c 0 14px, #111827 14px 28px);
+        border-top: 2px solid #facc15;
+        border-bottom: 2px solid #facc15;
+        margin-bottom: 10px;
+        display: none;
+      }
+      .stage-banner.boss-mode .hazard-tape {
+        display: block;
+      }
+      .stage-banner .burst-text {
+        font-size: 38px;
+        font-weight: 900;
+        letter-spacing: 2px;
+        color: #fef08a;
+        -webkit-text-stroke: 2px #581c87;
+        text-shadow: 0 5px 0 #2e1065, 0 0 26px rgba(192, 132, 252, 0.95);
+        text-align: center;
+      }
+      .stage-banner .burst-sub {
+        margin-top: 6px;
+        padding: 5px 16px;
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.88);
+        border: 1.5px solid #fbbf24;
+        font-size: 13px;
+        font-weight: 900;
+        color: #fff;
+      }
+      .replay-btn {
+        margin-top: 14px;
+        pointer-events: auto;
+        padding: 10px 24px;
+        border-radius: 999px;
+        border: 2.5px solid #fef08a;
+        background: linear-gradient(180deg, #38bdf8, #0284c7);
+        color: #fff;
+        font-size: 14px;
+        font-weight: 900;
+        cursor: pointer;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+      }
+
+      .play-tip {
+        position: fixed;
+        bottom: 164px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: rgba(15, 23, 42, 0.82);
+        border: 1.5px solid rgba(254, 240, 138, 0.78);
+        border-radius: 999px;
+        padding: 6px 14px;
+        font-size: 11.5px;
+        font-weight: 900;
+        color: #fef9c3;
+        white-space: nowrap;
+        pointer-events: none;
+        z-index: 23;
+        transition: opacity 0.4s;
+      }
+
+      .loader-overlay {
+        position: fixed;
+        inset: 0;
+        background: #142212;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        z-index: 50;
+        transition: opacity 0.3s;
+      }
+      .loader-overlay.hidden {
+        opacity: 0;
+        pointer-events: none;
+      }
+      .loader-card {
+        background: linear-gradient(180deg, #fffdf4, #f5e2ba);
+        color: #3b2313;
+        border: 3px solid #b47832;
+        border-radius: 16px;
+        padding: 16px 24px;
+        text-align: center;
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+      }
+      .loader-card strong {
+        display: block;
+        font-size: 15px;
+        margin-bottom: 4px;
+      }
+      .loader-card span {
+        font-size: 12px;
+        color: #92400e;
+        font-weight: 700;
+      }
+    </style>
+    <script type="module" crossorigin src="/play-app/sky-shinobi/assets/preview-DfG-xMMU.js"></script>
+    <link rel="modulepreload" crossorigin href="/play-app/sky-shinobi/assets/VrmNinjaController-BmcYFasP.js">
+  </head>
+  <body>
+    <div id="viewport"></div>
+    <div id="arenaDimmer" class="arena-dimmer"></div>
+    <div id="speedlinesFx" class="speedlines-fx"></div>
+    <canvas id="puniconLayer"></canvas>
+    <div id="damageLayer"></div>
+
+    <div id="loaderOverlay" class="loader-overlay">
+      <div class="loader-card">
+        <strong>正在載入 1:1 白貓純單手劍風×飛龍 Boss 實機關卡...</strong>
+        <span id="loaderText">0%</span>
+      </div>
+    </div>
+
+    <!-- Top-Left Pause + Skill Hit Combo -->
+    <div class="hud-top-left">
+      <button id="btnPause" class="pause-btn" title="重置關卡">||</button>
+      <div id="comboMeter" class="combo-meter">
+        <div class="combo-pill">忍技連擊 <strong id="comboCount">0</strong> combo!</div>
+        <div id="comboBoost" class="combo-boost">技能傷害↑↑</div>
+      </div>
+    </div>
+
+    <!-- Top-Center Boss HP Bar (Lv.500 怨讐裝甲飛龍) -->
+    <div id="bossBarWrap" class="boss-bar-wrap">
+      <div class="boss-bar-head">
+        <span>Lv.500 怨讐裝甲飛龍</span>
+        <span id="bossHpPct">100%</span>
+      </div>
+      <div class="boss-track">
+        <div id="bossHpFill" class="boss-fill"></div>
+      </div>
+    </div>
+
+    <!-- Top-Right Co-op Ally Portrait -->
+    <div class="hud-top-right">
+      <div class="ally-chip" title="協力支援：白雪">
+        <img src="/play-app/sky-shinobi/portraits/shirayuki.jpg" alt="白雪" />
+      </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="runeToast" class="rune-toast">✨ 獲得蒼雷符文 × 3！</div>
+
+    <!-- Pure One-Handed PuniCon Hint -->
+    <div id="playTip" class="play-tip">👆 純單手操作：拖曳奔跑 · 輕點半月劍風連斬 · 長按滑向左右放 S1/S2！</div>
+
+    <!-- Diagonal Skill Cut-In (High-grade 2D Japanese anime battle illustration!) -->
+    <div id="skillCutin" class="skill-cutin">
+      <img src="/play-app/sky-shinobi/portraits/akane_battle.jpg" alt="緋櫻" />
+      <div id="cutinTitle" class="cut-title">『居合・橫閃劍印』</div>
+    </div>
+
+    <!-- Boss Appears / Mission Complete Overlay -->
+    <div id="stageBanner" class="stage-banner">
+      <div class="hazard-tape">⚠ DANGER · WARNING · DANGER ⚠</div>
+      <div id="bannerTitle" class="burst-text">BOSS APPEARS</div>
+      <div id="bannerSub" class="burst-sub">Lv.500 蒼翼飛龍 · 妖鎧狙擊武者 出現！</div>
+      <button id="btnReplay" class="replay-btn" style="display: none">再挑戰一次</button>
+    </div>
+
+    <!-- EXACT `final_step_837.png` ENLARGED BOTTOM HUD (ZERO SKILL BUTTONS!) -->
+    <div class="hud-bottom-wrap">
+      <div class="hud-bottom-toprow">
+        <button id="btnModeToggle" class="cam-btn" title="切換 360° 細看角色">🎥</button>
+        <div id="partnerCard" class="partner-pill" title="點擊切換角色：緋櫻 / 蒼牙">
+          <img id="partnerImg" src="/play-app/sky-shinobi/portraits/soga.jpg" alt="蒼牙" />
+          <div class="partner-meta">
+            <span id="partnerName">蒼牙</span>
+            <div class="partner-mini-bar"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-bottom-main">
+        <div class="main-stat-plate">
+          <div class="leader-avatar">
+            <img id="leaderImg" src="/play-app/sky-shinobi/portraits/akane_battle.jpg" alt="緋櫻" />
+          </div>
+          <div class="bars-col">
+            <div class="bar-row">
+              <span class="bar-label">HP</span>
+              <div class="bar-track">
+                <div id="hpFill" class="bar-fill-hp"></div>
+                <div id="hpText" class="bar-val">4089 / 4089</div>
+              </div>
+            </div>
+            <div class="bar-row">
+              <span class="bar-label">SP</span>
+              <div class="bar-track">
+                <div id="spFill" class="bar-fill-sp"></div>
+                <div id="spText" class="bar-val">120 / 120</div>
+              </div>
+            </div>
+            <div class="loot-strip">
+              <span><i style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#facc15;border:1.5px solid #92400e;vertical-align:-2px;margin-right:3px"></i><b id="coinCount">278</b></span>
+              <span><i style="display:inline-block;width:10px;height:10px;transform:rotate(45deg);background:#38bdf8;border:1.5px solid #0c4a6e;vertical-align:-1px;margin-right:4px"></i><b id="runeCount">22</b></span>
+              <span><i style="display:inline-block;width:11px;height:10px;border-radius:2px;background:#d97706;border:1.5px solid #451a03;vertical-align:-1px;margin-right:3px"></i><b id="chestCount">0</b></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="minimap-frame">
+          <canvas id="minimapCanvas" width="196" height="196"></canvas>
+        </div>
+      </div>
+    </div>
+
+  </body>
+</html>

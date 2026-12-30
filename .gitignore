@@ -1,0 +1,5 @@
+node_modules/
+playvault-hub/data/*.sqlite*
+playvault-hub/data/uploads/
+playvault-hub/data/hosted-games/
+.DS_Store
