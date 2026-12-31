@@ -2407,5 +2407,19 @@ describe('SOUL RPG Core Engine & Authentic Mechanics', () => {
     expect(sMageStats.staffMult).toBeLessThan(1.7);
     expect(sMageStats.critChance).toBeLessThanOrEqual(0.55);
     expect(sMageStats.lifesteal).toBeLessThanOrEqual(0.14);
+
+    // Even a Lv.30 Full S-Rank Dragon Knight still faces genuine danger inside S-Rank Boss stages (takes >= 85 dmg per heavy hit!)
+    const sKnightSave = createDefaultSave(30, 'knight');
+    sKnightSave.equipped.weapon = createItem('dragon_knight_greatsword');
+    sKnightSave.equipped.armor = createItem('dragon_knight_armor');
+    sKnightSave.equipped.helmet = createItem('dragon_king_crown');
+    sKnightSave.equipped.belt = createItem('dragon_scale_greaves');
+    const { engine: sBossEng } = createTestEngine(sKnightSave);
+    sBossEng.loadZone('dragon_throne');
+    const hpBeforeSBossHit = sBossEng.save.hp;
+    sBossEng.damagePlayer(300, false);
+    const sBossHitTaken = hpBeforeSBossHit - sBossEng.save.hp;
+    expect(sBossHitTaken).toBeGreaterThanOrEqual(85);
+    expect(sBossHitTaken).toBeLessThan(sBossEng.stats.maxHp * 0.4);
   });
 });

@@ -888,7 +888,7 @@ export function updateBossAI(boss: BossEntity, dtRaw: number, ctx: BossContext):
   const dist = Math.hypot(dx, dy) || 1;
   const toPlayerAngle = Math.atan2(dy, dx);
   const grade = getBossGrade(boss.id);
-  const gradeDmgMult = grade === 'S' ? 1.62 : grade === 'A' ? 1.38 : grade === 'B' ? 1.18 : 1.0;
+  const gradeDmgMult = grade === 'S' ? 1.95 : grade === 'A' ? 1.48 : grade === 'B' ? 1.24 : 1.0;
   const dmgScale =
     (ctx.difficulty === 'classic' ? 1.65 : 0.72) *
     gradeDmgMult *

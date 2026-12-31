@@ -50,10 +50,12 @@ import {
   CLASS_LABELS_ZH,
   computePlayerStats,
   createItem,
+  getBossGrade,
   getClassBossDrops,
   getDragonDrakeDropId,
   getBloodCultSetIds,
   getItemSellValue,
+  getMonsterGrade,
   getSaintessSetIds,
   ITEM_TEMPLATES,
   rollProgressiveLootId,
@@ -1525,9 +1527,13 @@ export class SoulEngine {
         };
         break;
     }
-    // Global +50% Monster HP boost across ALL enemies!
-    e.hp = Math.round(e.hp * 1.5);
+    // Global +50% Monster HP boost across ALL enemies + S-Rank wild mob tuning (so Full S-Rank players stay slightly stronger than S-Rank wild mobs, not overwhelmingly one-shotting them!)
+    const isSRankMob = getMonsterGrade(e) === 'S';
+    e.hp = Math.round(e.hp * (isSRankMob ? 1.8 : 1.5));
     e.maxHp = e.hp;
+    if (isSRankMob) {
+      e.damage = Math.round(e.damage * 1.22);
+    }
     this.enemies.push(e);
     return e;
   }
@@ -5769,8 +5775,11 @@ export class SoulEngine {
         return;
       }
     }
-    const effectiveArmor = this.stats.armor + this.getBerserkerRageBonuses().bonusArmor;
-    const mitigation = 100 / (100 + effectiveArmor * 2.4);
+    const rawArmor = this.stats.armor + this.getBerserkerRageBonuses().bonusArmor;
+    // S-Rank Bosses pierce 25% of player DEF so even Full S-Rank heroes still face genuine lethal danger if they don't dodge!
+    const inSRankBoss = Boolean(this.boss && !this.boss.defeated && getBossGrade(this.boss.id) === 'S');
+    const effectiveArmor = inSRankBoss ? rawArmor * 0.75 : rawArmor;
+    const mitigation = 100 / (100 + effectiveArmor * 1.65);
     // Recommended Level + 5 Boss Pressure: fighting below (boss.level + 5) hits noticeably harder!
     const activeBossGap =
       this.save.settings.difficulty === 'classic' && this.boss && !this.boss.defeated
