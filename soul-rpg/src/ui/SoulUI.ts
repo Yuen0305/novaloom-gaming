@@ -1535,10 +1535,10 @@ export class SoulUI {
                 { no: 5, id: 'sea_serpent', icon: '🐍', name: '海龍王', faction: '🩸 水路鎖鑰 · B級', fCol: '#40c4ff', plot: '守護水之神殿獻祭法器嘅海神巨獸。' },
                 { no: 6, id: 'beetle_king', icon: '🪲', name: '巨角甲蟲王', faction: '🩸 荒沙聖獸 · B級', fCol: '#40c4ff', plot: '替血教看守荒沙黃金聖印。' },
                 { no: 7, id: 'crypt_warden', icon: '⚔️', name: '黑刃守墓王', faction: '🗡️ 黑刀刺客首領 · A級', fCol: '#e040fb', plot: '盜走教堂命定之死聖刃嘅刺客之主！' },
-                { no: 8, id: 'moon_fox', icon: '🦊', name: '九尾幻月狐', faction: '🗡️ 刺客幻術壓軸 · A級', fCol: '#e040fb', plot: '後移至第 8 關！黑刀刺客最強幻霧盟友。' },
-                { no: 9, id: 'sun_pharaoh', icon: '☀️', name: '烈日法老王', faction: '🩸 古王朝盟主 · A級', fCol: '#e040fb', plot: '以太陽日晷為血祭壇輸送永恆魂力。' },
-                { no: 10, id: 'cerberus', icon: '🐕', name: '煉獄三頭犬', faction: '🩸 王朝守門獸 · A級', fCol: '#e040fb', plot: '焦土神殿守門魔獸，突破直搗血教本壇！' },
-                { no: 11, id: 'blood_lord', icon: '🩸', name: '鮮血君王・莫格爾', faction: '🩸 主線最終 Boss · S級', fCol: '#ffd54f', plot: '綁架【👸 雪莉公主】獻祭！擊敗佢即可救出公主（或叛變篡位）！' },
+                { no: 8, id: 'moon_fox', icon: '🦊', name: '九尾幻月狐', faction: '🦊 S級第6強 · 紅月幻術', fCol: '#ffd54f', plot: '第 8 關正式升格 S 級！黑刀刺客最強幻霧盟友。' },
+                { no: 9, id: 'sun_pharaoh', icon: '☀️', name: '烈日法老王', faction: '☀️ S級第7強 · 古王朝盟主', fCol: '#ffd54f', plot: '第 9 關升格 S 級！以太陽日晷為血祭壇輸送永恆魂力。' },
+                { no: 10, id: 'cerberus', icon: '🐕', name: '煉獄三頭犬', faction: '🐕 S級第5強 · 魂冠魔獸', fCol: '#ffd54f', plot: '第 10 關升格 S 級！焦土神殿守門魔獸，突破直搗血教本壇！' },
+                { no: 11, id: 'blood_lord', icon: '🩸', name: '鮮血君王・莫格爾', faction: '🩸 S級第2強 · 主線最終Boss', fCol: '#ff5252', plot: '綁架【👸 雪莉公主】獻祭！全服僅次於古龍皇嘅 S 級霸主！' },
               ];
               const slainCount = saga.filter((s) => e.save.defeatedBosses.includes(s.id as never)).length;
               return `
@@ -3950,16 +3950,16 @@ export class SoulUI {
     // 11-Stage Main Story (Dragon King -> Multiplayer Raid ONLY; Necromancer Knight -> Saintess Finale ONLY; Nine-Tail Fox -> #8!)
     const mainStages: Array<{ zone: ZoneId; labelZh: string; tagZh: string; featured?: boolean }> = [
       { zone: 'great_nest', labelZh: '#1 🐓 巨雞大巢穴', tagZh: '巨雞王 · Lv.10 · C級' },
-      { zone: 'ruins_griffin', labelZh: '#2 ⛈️ 風暴古堡', tagZh: '雷羽獅鷲王 · Lv.12 · C級' },
+      { zone: 'elder_forest', labelZh: '#2 🌳 古樹王聖殿', tagZh: '古樹王 · Lv.15 · C級' },
       { zone: 'evergaol_frost', labelZh: '#3 ❄️ 霜刃封印監牢', tagZh: '霜刃騎士 · Lv.14 · C級' },
-      { zone: 'elder_forest', labelZh: '#4 🌳 古樹王聖殿', tagZh: '古樹王 · Lv.15 · B級' },
+      { zone: 'ruins_griffin', labelZh: '#4 ⛈️ 風暴古堡', tagZh: '雷羽獅鷲王 · Lv.12 · B級' },
       { zone: 'temple_water', labelZh: '#5 🌊 水之神殿', tagZh: '海龍王 · Lv.18 · B級' },
       { zone: 'temple_earth', labelZh: '#6 🪲 大地神殿', tagZh: '巨角甲蟲王 · Lv.20 · B級' },
       { zone: 'catacomb_crypt', labelZh: '#7 ⚔️ 英靈地下墓地', tagZh: '黑刃守墓王 · Lv.22 · A級', featured: true },
-      { zone: 'shrine_fox', labelZh: '#8 🦊 紅月狐妖神社', tagZh: '九尾幻月狐 · Lv.24 · A級', featured: true },
-      { zone: 'pyramid_pharaoh', labelZh: '#9 ☀️ 黃金金字塔', tagZh: '烈日法老王 · Lv.25 · A級' },
-      { zone: 'temple_fire', labelZh: '#10 🐕 火焰神殿', tagZh: '煉獄三頭犬 · Lv.26 · A級' },
-      { zone: 'evergaol_blood', labelZh: '#11 🩸 鮮血封印監牢', tagZh: '主線最終 Boss · 雪莉公主祭壇 · Lv.28', featured: true },
+      { zone: 'shrine_fox', labelZh: '#8 🦊 紅月狐妖神社', tagZh: '九尾幻月狐 · Lv.24 · S級（第6強）', featured: true },
+      { zone: 'pyramid_pharaoh', labelZh: '#9 ☀️ 黃金金字塔', tagZh: '烈日法老王 · Lv.25 · S級（第7強）', featured: true },
+      { zone: 'temple_fire', labelZh: '#10 🐕 火焰神殿', tagZh: '煉獄三頭犬 · Lv.26 · S級（第5強）', featured: true },
+      { zone: 'evergaol_blood', labelZh: '#11 🩸 鮮血封印監牢', tagZh: '鮮血君王 · Lv.28 · S級（第2強）· 雪莉公主祭壇', featured: true },
     ];
 
     // Saintess 8-Stage Crusade (3 Main Story intersections + 5 EXCLUSIVE Saintess stages; Finale = Necromancer Knight!)
@@ -4022,7 +4022,7 @@ export class SoulUI {
             </div>
 
             <div class="gear-card" style="border-color:#ffd54f;background:rgba(38,28,14,0.74);gap:6px;padding:9px">
-              <div style="font-size:12.5px;font-weight:900;color:#ffd54f">👑 二、主線關卡（11 關 · 最高跌 A 級 · 壓軸救雪莉公主）</div>
+              <div style="font-size:12.5px;font-weight:900;color:#ffd54f">👑 二、主線關卡（11 關 · 第 8–11 關全 S 級 · 壓軸救雪莉公主）</div>
               <div class="inspector-grid">${mainStages.map((s) => renderZoneBtn(s)).join('')}</div>
             </div>
 

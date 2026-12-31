@@ -211,8 +211,8 @@ function buildRawBossEntity(
         vx: 0,
         vy: 0,
         radius: 92,
-        hp: Math.round(64000 * hpMult),
-        maxHp: Math.round(64000 * hpMult),
+        hp: Math.round(124000 * hpMult),
+        maxHp: Math.round(124000 * hpMult),
         phase: 1,
         enraged: false,
         facing: Math.PI,
@@ -277,8 +277,8 @@ function buildRawBossEntity(
         vx: 0,
         vy: 0,
         radius: 74,
-        hp: Math.round(54000 * hpMult),
-        maxHp: Math.round(54000 * hpMult),
+        hp: Math.round(56000 * hpMult),
+        maxHp: Math.round(56000 * hpMult),
         phase: 1,
         enraged: false,
         facing: Math.PI,
@@ -309,8 +309,8 @@ function buildRawBossEntity(
         vx: 0,
         vy: 0,
         radius: 78,
-        hp: Math.round(120000 * hpMult),
-        maxHp: Math.round(120000 * hpMult),
+        hp: Math.round(155000 * hpMult),
+        maxHp: Math.round(155000 * hpMult),
         phase: 1,
         enraged: false,
         facing: Math.PI / 2,
@@ -373,8 +373,8 @@ function buildRawBossEntity(
         vx: 0,
         vy: 0,
         radius: 62,
-        hp: Math.round(60000 * hpMult),
-        maxHp: Math.round(60000 * hpMult),
+        hp: Math.round(112000 * hpMult),
+        maxHp: Math.round(112000 * hpMult),
         phase: 1,
         enraged: false,
         facing: Math.PI / 2,
@@ -405,8 +405,8 @@ function buildRawBossEntity(
         vx: 0,
         vy: 0,
         radius: 76,
-        hp: Math.round(58000 * hpMult),
-        maxHp: Math.round(58000 * hpMult),
+        hp: Math.round(102000 * hpMult),
+        maxHp: Math.round(102000 * hpMult),
         phase: 1,
         enraged: false,
         facing: Math.PI / 2,
@@ -437,8 +437,8 @@ function buildRawBossEntity(
         vx: 0,
         vy: 0,
         radius: 74,
-        hp: Math.round(116000 * hpMult),
-        maxHp: Math.round(116000 * hpMult),
+        hp: Math.round(138000 * hpMult),
+        maxHp: Math.round(138000 * hpMult),
         phase: 1,
         enraged: false,
         facing: Math.PI,
@@ -469,8 +469,8 @@ function buildRawBossEntity(
         vx: 0,
         vy: 0,
         radius: 96,
-        hp: Math.round(128000 * hpMult),
-        maxHp: Math.round(128000 * hpMult),
+        hp: Math.round(175000 * hpMult),
+        maxHp: Math.round(175000 * hpMult),
         phase: 1,
         enraged: false,
         facing: Math.PI / 2,
@@ -888,7 +888,20 @@ export function updateBossAI(boss: BossEntity, dtRaw: number, ctx: BossContext):
   const dist = Math.hypot(dx, dy) || 1;
   const toPlayerAngle = Math.atan2(dy, dx);
   const grade = getBossGrade(boss.id);
-  const gradeDmgMult = grade === 'S' ? 1.95 : grade === 'A' ? 1.48 : grade === 'B' ? 1.24 : 1.0;
+  // Strict S-Rank Boss Strength Hierarchy:
+  // #1 Ancient Dragon King (2.20x) > #2 Blood Lord (2.08x) > #3 Twin Fire/Thunder Drakes > #4 Necro Knight (1.96x)
+  // > #5 Cerberus (1.88x) > #6 Nine-Tail Fox (1.80x) > #7 Sun Pharaoh (1.74x)!
+  const sRankDmgMap: Partial<Record<BossId, number>> = {
+    dragon_king: 2.2,
+    blood_lord: 2.08,
+    necro_knight: 1.96,
+    cerberus: 1.88,
+    mimic_boss: 1.82,
+    moon_fox: 1.8,
+    sun_pharaoh: 1.74,
+  };
+  const gradeDmgMult =
+    grade === 'S' ? (sRankDmgMap[boss.id] ?? 1.85) : grade === 'A' ? 1.48 : grade === 'B' ? 1.24 : 1.0;
   const dmgScale =
     (ctx.difficulty === 'classic' ? 1.65 : 0.72) *
     gradeDmgMult *

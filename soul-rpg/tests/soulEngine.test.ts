@@ -1034,7 +1034,7 @@ describe('SOUL RPG Core Engine & Authentic Mechanics', () => {
     engine.loadZone('evergaol_blood');
     expect(engine.boss?.id).toBe('blood_lord');
     // Blood Lord Phase 2 triggers Triple NIHIL jumpable blood waves!
-    engine.damageBoss(engine.boss!, 400000, 0, true);
+    engine.damageBoss(engine.boss!, 450000, 0, true);
     expect(engine.boss!.phase).toBe(2);
     engine.boss!.attackIndex = 1;
     engine.boss!.aiTimer = 0.01;
@@ -2333,18 +2333,38 @@ describe('SOUL RPG Core Engine & Authentic Mechanics', () => {
     const save = createDefaultSave(15, 'berserker');
     save.defeatedBosses.push('chicken_king');
     const { engine } = createTestEngine(save);
-    engine.loadZone('elder_forest');
-    expect(engine.boss?.id).toBe('tree_king');
-    // Geometric Boss HP scaling: C (~31.5k) -> B (~52.8k) -> A (2x B ~106.2k) -> S (2x A ~212.4k)
-    expect(engine.boss!.maxHp).toBeGreaterThanOrEqual(30000);
-    engine.loadZone('temple_earth');
-    const bHp = engine.boss!.maxHp; // B-Rank Goliathorn
+    // Stage 8-11 all S-Rank + Strict S-Rank Power Hierarchy:
+    // Dragon King (#1) > Blood Lord (#2) > Twin Fire/Thunder Drakes (#3) > Necro Knight (#4) > Cerberus (#5) > Nine-Tail Fox (#6) > Sun Pharaoh (#7) > A-Rank Crypt Warden
+    expect(getBossGrade('moon_fox')).toBe('S');
+    expect(getBossGrade('sun_pharaoh')).toBe('S');
+    expect(getBossGrade('cerberus')).toBe('S');
+    expect(getBossGrade('blood_lord')).toBe('S');
+    expect(getBossGrade('crypt_warden')).toBe('A');
+    engine.loadZone('catacomb_crypt');
+    const aCryptHp = engine.boss!.maxHp;
+    engine.loadZone('pyramid_pharaoh');
+    const sPharaohHp = engine.boss!.maxHp;
+    engine.loadZone('shrine_fox');
+    const sFoxHp = engine.boss!.maxHp;
     engine.loadZone('temple_fire');
-    const aHp = engine.boss!.maxHp; // A-Rank Cerberus (exact 2x B-Rank!)
+    const sCerbHp = engine.boss!.maxHp;
+    engine.loadZone('sanctum_necro');
+    const sNecroHp = engine.boss!.maxHp;
+    engine.loadZone('dragon_sanctum');
+    const sTwinDrakesHp = engine.enemies
+      .filter((e) => e.kind === 'dragon_fire_guard' || e.kind === 'dragon_thunder_guard')
+      .reduce((acc, e) => acc + e.maxHp, 0);
+    engine.loadZone('evergaol_blood');
+    const sBloodHp = engine.boss!.maxHp;
     engine.loadZone('dragon_throne');
-    const sHp = engine.boss!.maxHp; // S-Rank Dragon King (exact 2x A-Rank!)
-    expect(aHp).toBe(bHp * 2);
-    expect(sHp).toBe(aHp * 2);
+    const sDragonHp = engine.boss!.maxHp;
+    expect(sDragonHp).toBeGreaterThan(sBloodHp);
+    expect(sBloodHp).toBeGreaterThan(sTwinDrakesHp);
+    expect(sTwinDrakesHp).toBeGreaterThan(sNecroHp);
+    expect(sNecroHp).toBeGreaterThan(sCerbHp);
+    expect(sCerbHp).toBeGreaterThan(sFoxHp);
+    expect(sFoxHp).toBeGreaterThan(sPharaohHp);
+    expect(sPharaohHp).toBeGreaterThan(aCryptHp * 1.8);
     engine.loadZone('elder_forest');
 
     // Berserker skill enters 7.0s cooldown and blocks immediate spamming

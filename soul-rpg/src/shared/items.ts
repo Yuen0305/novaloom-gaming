@@ -82,12 +82,12 @@ export function getBossGrade(bossId: BossId): GradeTier {
     case 'beetle_king':
       return 'B';
     case 'crypt_warden':
-    case 'moon_fox':
-    case 'sun_pharaoh':
-    case 'cerberus':
       return 'A';
-    case 'blood_lord':
+    case 'sun_pharaoh':
+    case 'moon_fox':
+    case 'cerberus':
     case 'necro_knight':
+    case 'blood_lord':
     case 'dragon_king':
     case 'mimic_boss':
     default:
