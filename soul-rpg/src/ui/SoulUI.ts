@@ -904,6 +904,11 @@ export class SoulUI {
           if (rage.atkMult > 1.001) bits.push(`⚔️+${Math.round((rage.atkMult - 1) * 100)}%`);
           const prefix = rage.atPeakCap ? '🔥 狂暴極限MAX' : `🩸 狂血${['', 'Ⅰ', 'Ⅱ', 'Ⅲ'][rage.tier]}`;
           this.buffBadgeEl.textContent = `${prefix} ${bits.join(' ')}`;
+        } else if (e.isPlayerInCampSafeZone()) {
+          this.buffBadgeEl.style.display = 'inline-flex';
+          this.buffBadgeEl.style.borderColor = '#69f0ae';
+          this.buffBadgeEl.style.color = '#b9f6ca';
+          this.buffBadgeEl.textContent = zh ? '⛺ 營地安全區（免傷・出營先可全力輸出）' : '⛺ Camp Safe Zone (10% DMG)';
         } else {
           this.buffBadgeEl.style.display = 'none';
         }

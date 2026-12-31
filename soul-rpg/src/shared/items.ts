@@ -2795,17 +2795,25 @@ export function rollProgressiveLootId(zone: ZoneId, heroClass: HeroClassId, isEl
 }
 
 export function getEffectiveItemStats(item: GearItem): GearItem['stats'] {
-  const mult = 1 + item.upgradeLevel * 0.22;
+  const upgMult = 1 + item.upgradeLevel * 0.12;
   const s = item.stats;
+  // Balanced S-Rank (legendary) stat budget: keeps S-Rank cleanly ~30-40% stronger than A-Rank
+  // without 4x-6x endgame stat inflation that lets players melt A/S Bosses in 15 basic hits!
+  const isS = item.rarity === 'legendary';
+  const atkScale = isS ? 0.62 : 1.0;
+  const defHpScale = isS ? 0.78 : 1.0;
+  const critScale = isS ? 0.42 : 1.0;
+  const lsScale = isS ? 0.35 : 1.0;
+  const elemScale = isS ? 0.45 : 1.0;
   return {
-    attack: s.attack ? Math.round(s.attack * mult) : undefined,
-    maxHp: s.maxHp ? Math.round(s.maxHp * mult) : undefined,
-    armor: s.armor ? Math.round(s.armor * mult) : undefined,
-    critChance: s.critChance ? +(s.critChance * (1 + item.upgradeLevel * 0.1)).toFixed(3) : undefined,
+    attack: s.attack ? Math.round(s.attack * atkScale * upgMult) : undefined,
+    maxHp: s.maxHp ? Math.round(s.maxHp * defHpScale * upgMult) : undefined,
+    armor: s.armor ? Math.round(s.armor * defHpScale * upgMult) : undefined,
+    critChance: s.critChance ? +(s.critChance * critScale * (1 + item.upgradeLevel * 0.06)).toFixed(3) : undefined,
     moveSpeed: s.moveSpeed,
-    lifesteal: s.lifesteal,
-    fireDamage: s.fireDamage ? Math.round(s.fireDamage * mult) : undefined,
-    bowDamage: s.bowDamage ? Math.round(s.bowDamage * mult) : undefined,
+    lifesteal: s.lifesteal ? +(s.lifesteal * lsScale).toFixed(3) : undefined,
+    fireDamage: s.fireDamage ? Math.round(s.fireDamage * elemScale * upgMult) : undefined,
+    bowDamage: s.bowDamage ? Math.round(s.bowDamage * elemScale * upgMult) : undefined,
   };
 }
 
@@ -2835,7 +2843,7 @@ export function computePlayerStats(save: PlayerSaveData): ComputedStats {
     uncommon: 0.78,
     rare: 0.88,
     epic: 1.0,
-    legendary: 1.15,
+    legendary: 1.08,
   };
   const equippedWepRarity: Rarity = save.equipped.weapon?.rarity ?? 'common';
   let attackSpeed = weaponGradeSpeedMap[equippedWepRarity] ?? 0.68;
@@ -2876,8 +2884,8 @@ export function computePlayerStats(save: PlayerSaveData): ComputedStats {
     if (eff.critChance) critChance += eff.critChance;
     if (eff.moveSpeed) moveSpeed *= 1 + eff.moveSpeed;
     if (eff.lifesteal) lifesteal += eff.lifesteal;
-    if (eff.fireDamage) staffMult += eff.fireDamage / 110;
-    if (eff.bowDamage) bowMult += eff.bowDamage / 110;
+    if (eff.fireDamage) staffMult += eff.fireDamage / 420;
+    if (eff.bowDamage) bowMult += eff.bowDamage / 420;
     if (slot === 'weapon') {
       if (it.rarity === 'legendary') weaponTier = 3;
       else if (it.rarity !== 'common') weaponTier = 2;
@@ -2983,10 +2991,10 @@ export function computePlayerStats(save: PlayerSaveData): ComputedStats {
     attack: Math.round(attack),
     armor: Math.round(armor),
     moveSpeed: Math.round(moveSpeed),
-    critChance: Math.min(0.85, critChance),
+    critChance: Math.min(0.55, critChance),
     critDamageMult,
     attackSpeed,
-    lifesteal: Math.min(0.3, lifesteal),
+    lifesteal: Math.min(0.14, lifesteal),
     potionPower,
     goldFind,
     dodgeIframes,

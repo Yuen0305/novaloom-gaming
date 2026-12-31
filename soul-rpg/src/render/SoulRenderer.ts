@@ -1401,9 +1401,22 @@ export class SoulRenderer {
       ctx.restore();
     };
 
-    // 1. Long luminous Grace Ray streaming from the map's Site of Grace Campfire!
+    // 1. Long luminous Grace Ray + subtle Sanctuary Perimeter Ring around the Camp Safe Zone (280px)!
     if (engine.zoneDef.safeCamp) {
-      drawRay(engine.zoneDef.safeCamp.x, engine.zoneDef.safeCamp.y, 380, 0.52);
+      const sc = engine.zoneDef.safeCamp;
+      drawRay(sc.x, sc.y, 380, 0.52);
+      if (engine.zoneDef.isRegionOverworld && Math.hypot(engine.px - sc.x, engine.py - sc.y) < 520) {
+        const inside = engine.isPlayerInCampSafeZone();
+        ctx.save();
+        ctx.strokeStyle = inside ? 'rgba(105, 240, 174, 0.42)' : 'rgba(255, 213, 79, 0.24)';
+        ctx.lineWidth = inside ? 2.5 : 1.5;
+        ctx.setLineDash([10, 8]);
+        ctx.beginPath();
+        ctx.arc(sc.x, sc.y, 280, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
     }
     // 2. Subtle trailing Grace wisp ahead of the hero so you always sense the path across 5600x4200!
     drawRay(engine.px, engine.py, 175, 0.36);

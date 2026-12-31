@@ -252,7 +252,9 @@ describe('SOUL RPG Core Engine & Authentic Mechanics', () => {
     expect(engine.pFacing).toBeCloseTo(0, 2);
     expect(engine.projectiles.length).toBeGreaterThanOrEqual(1);
 
-    // Trigger dodge and receive hit during 280ms dodgeWindowTimer -> Perfect Dodge!
+    // Trigger dodge and receive hit during 280ms dodgeWindowTimer -> Perfect Dodge! (step outside safe camp first)
+    engine.px = 3400;
+    engine.py = 2200;
     engine.autoAttackHeld = false;
     engine.stamina = 60;
     engine.triggerJumpOrDodge(1, 0);
@@ -443,6 +445,8 @@ describe('SOUL RPG Core Engine & Authentic Mechanics', () => {
 
     // Returning from Map 2 at Lv.20 deals full damage, drops a Spirit Relic, AND permanently kills the High-Tier Sentinel!
     const { engine: map1Return } = createTestEngine(createDefaultSave(20, 'knight'));
+    map1Return.px = 3400;
+    map1Return.py = 2200;
     const majorReturn = map1Return.enemies.find((e) => e.isSentinel && e.sentinelSize === 'major')!;
     map1Return.stats.critChance = 0;
     const returnHit = map1Return.damageEnemy(majorReturn, 1000);
@@ -746,6 +750,8 @@ describe('SOUL RPG Core Engine & Authentic Mechanics', () => {
     const hpBeforeRedeem = engine.stats.maxHp;
     const atkBeforeRedeem = engine.stats.attack;
     engine.loadZone('map_sunscar');
+    engine.px = 1400;
+    engine.py = 2100;
     const major3 = engine.enemies.find((e) => e.kind === 'sentinel_major_3')!;
     engine.damageEnemy(major3, 99999);
     engine.update(0.02);
@@ -829,6 +835,8 @@ describe('SOUL RPG Core Engine & Authentic Mechanics', () => {
     expect(getActiveCampStage(engine.save, 'bramble_princess_wreath')?.index).toBe(2);
 
     engine.loadZone('map_caldera');
+    engine.px = 1400;
+    engine.py = 2100;
     for (let i = 0; i < 3; i++) {
       const imp = engine.spawnEnemy('fire_imp', engine.px + 20, engine.py);
       engine.damageEnemy(imp, 99999);
@@ -1324,6 +1332,8 @@ describe('SOUL RPG Core Engine & Authentic Mechanics', () => {
 
     const readyDragonEng = createTestEngine(createDefaultSave(25, 'knight')).engine;
     readyDragonEng.loadZone('map_blossom');
+    readyDragonEng.px = 1400;
+    readyDragonEng.py = 2100;
     const wildDragonReady = readyDragonEng.enemies.find((e) => e.isDragon)!;
     readyDragonEng.stats.critChance = 0;
     expect(readyDragonEng.damageEnemy(wildDragonReady, 1000)).toBe(1000);
@@ -1672,7 +1682,7 @@ describe('SOUL RPG Core Engine & Authentic Mechanics', () => {
     expect(computePlayerStats(aSave).attackSpeed).toBeCloseTo(1.0, 2);
     const sSave = createDefaultSave(25, 'knight');
     sSave.equipped.weapon = createItem('cerberus_soulblade');
-    expect(computePlayerStats(sSave).attackSpeed).toBeCloseTo(1.15, 2);
+    expect(computePlayerStats(sSave).attackSpeed).toBeCloseTo(1.08, 2);
 
     // Berserker Per-1% HP Sequential Rage: 1st DEF (99%->30%), 2nd Speed (<=80%->30%), 3rd ATK+ASPD (<=60%->30%), MAX CAP at 30% HP!
     const bzSave = createDefaultSave(10, 'berserker');
@@ -2067,6 +2077,8 @@ describe('SOUL RPG Core Engine & Authentic Mechanics', () => {
     expect(hostEng.loot.length).toBe(lootBeforePeerKill);
 
     // 4. Assisting a friend's already-engaged wild monster deals strictly 20%–30% damage (not 100%)!
+    hostEng.px = 3400;
+    hostEng.py = 2200;
     const assistTarget = hostEng.enemies[0];
     assistTarget.hp = 1000;
     assistTarget.maxHp = 1000;
@@ -2363,5 +2375,37 @@ describe('SOUL RPG Core Engine & Authentic Mechanics', () => {
     engine.damageBoss(engine.boss!, 500, 0, true);
     expect(engine.boss!.poise).toBe(0);
     expect(engine.boss!.stunTimer).toBe(0);
+
+    // Camp Safe Sanctuary: wild mobs cannot hurt player inside camp, and player ranged/melee attacks from camp deal strictly 10% damage!
+    engine.loadZone('ashwood');
+    const camp = engine.zoneDef.safeCamp!;
+    engine.px = camp.x + 60;
+    engine.py = camp.y;
+    expect(engine.isPlayerInCampSafeZone()).toBe(true);
+    const campHpBefore = engine.save.hp;
+    engine.damagePlayer(200, false);
+    expect(engine.save.hp).toBe(campHpBefore);
+    engine.stats.critChance = 0;
+    const targetMob = engine.spawnEnemy('slime', camp.x + 360, camp.y);
+    const campDmg = engine.damageEnemy(targetMob, 100);
+    expect(campDmg).toBe(10);
+    // Stepping outside camp restores 100% damage
+    engine.px = camp.x + 340;
+    expect(engine.isPlayerInCampSafeZone()).toBe(false);
+    const outsideDmg = engine.damageEnemy(targetMob, 100);
+    expect(outsideDmg).toBe(100);
+
+    // S-Rank gear rebalance check: Saintess/Dragon/Blood Cult S-Rank stays disciplined (no 4.5x staffMult or 85% crit one-shotting Bosses!)
+    const sMageSave = createDefaultSave(30, 'mage');
+    sMageSave.equipped.weapon = createItem('saintess_mage_staff');
+    sMageSave.equipped.armor = createItem('saintess_seraph_armor');
+    sMageSave.equipped.helmet = createItem('saintess_halo_crown');
+    sMageSave.equipped.belt = createItem('saintess_grace_greaves');
+    sMageSave.equipped.relic = createItem('saintess_sanctuary_relic');
+    const sMageStats = computePlayerStats(sMageSave);
+    expect(sMageStats.attack).toBeLessThan(650);
+    expect(sMageStats.staffMult).toBeLessThan(1.7);
+    expect(sMageStats.critChance).toBeLessThanOrEqual(0.55);
+    expect(sMageStats.lifesteal).toBeLessThanOrEqual(0.14);
   });
 });

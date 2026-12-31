@@ -3778,10 +3778,7 @@ export class SoulEngine {
         const hx = e.homeX ?? e.x;
         const hy = e.homeY ?? e.y;
         const isGuard = e.kind === 'dragon_fire_guard' || e.kind === 'dragon_thunder_guard';
-        const safeCamp = this.zoneDef.safeCamp;
-        const playerInSafeCamp = Boolean(
-          safeCamp && Math.hypot(this.px - safeCamp.x, this.py - safeCamp.y) < 260
-        );
+        const playerInSafeCamp = this.isPlayerInCampSafeZone();
         const sightRange = isGuard ? 720 : 380;
 
         if (!isGuard && (playerInSafeCamp || Math.hypot(this.px - hx, this.py - hy) > 760)) {
@@ -3944,9 +3941,7 @@ export class SoulEngine {
         const hy = e.homeY ?? e.y;
         const playerHomeDist = Math.hypot(this.px - hx, this.py - hy);
         const safeCamp = this.zoneDef.safeCamp;
-        const playerInSafeCamp = Boolean(
-          safeCamp && Math.hypot(this.px - safeCamp.x, this.py - safeCamp.y) < 250
-        );
+        const playerInSafeCamp = this.isPlayerInCampSafeZone();
         const sightRange = e.sentinelSize === 'major' ? 295 : 270;
         const isUnderleveled = this.save.level < (e.sentinelLevel ?? 20) - 3;
 
@@ -4088,9 +4083,22 @@ export class SoulEngine {
 
       e.facing = Math.atan2(dy, dx);
 
+      // Camp Safe Sanctuary (營地安全區 + 2格緩衝): wild mobs NEVER aggro or enter the camp!
+      const campSafe = this.zoneDef.safeCamp;
+      if (campSafe && !e.eventId && this.zoneDef.isRegionOverworld) {
+        const mobCampDist = Math.hypot(e.x - campSafe.x, e.y - campSafe.y);
+        if (mobCampDist < 310) {
+          const pushAng = Math.atan2(e.y - campSafe.y, e.x - campSafe.x);
+          e.x += Math.cos(pushAng) * Math.max(85, e.speed) * dt;
+          e.y += Math.sin(pushAng) * Math.max(85, e.speed) * dt;
+          continue;
+        }
+      }
+
       const inVaneTrialLock =
         this.activeTrial?.id === 'ch1_ambush' && e.eventId !== 'trial_ch1_ambush';
-      const aggroRange = inVaneTrialLock ? 0 : this.zoneDef.isRegionOverworld ? 360 : 900;
+      const playerSafeInCamp = !e.eventId && this.isPlayerInCampSafeZone();
+      const aggroRange = inVaneTrialLock || playerSafeInCamp ? 0 : this.zoneDef.isRegionOverworld ? 360 : 900;
       if (dist < aggroRange) {
         // Special behaviors
         if (e.kind === 'whirlwind_elite') {
@@ -5128,6 +5136,14 @@ export class SoulEngine {
     }
   }
 
+  /** True when the player stands inside the Overworld Camp Safe Sanctuary (camp plaza + ~2 tiles buffer = 280px). */
+  public isPlayerInCampSafeZone(): boolean {
+    const camp = this.zoneDef.safeCamp;
+    if (!camp || !this.zoneDef.isRegionOverworld) return false;
+    if (this.activeTrial?.id === 'ch1_ambush') return false;
+    return Math.hypot(this.px - camp.x, this.py - camp.y) <= 280;
+  }
+
   public damageEnemy(e: EnemyEntity, rawDmg: number, burnDps = 0): number {
     const isCrit = Math.random() < this.stats.critChance + (this.physickFlameTimer > 0 ? 0.15 : 0);
     let sentinelArmorMult = 1.0;
@@ -5152,11 +5168,14 @@ export class SoulEngine {
     const isAssistHit = !this.coopMode && !this.boss && Boolean(e.engagedByPeerId);
     // Assisting a friend on a shared wild monster deals strictly 20%–30% damage so co-op overworld stays challenging!
     const assistMult = isAssistHit ? 0.2 + Math.random() * 0.1 : 1.0;
+    // Anti-Cheese Camp Safe Zone: attacking wild monsters from inside camp deals strictly 10% damage (prevents ranged camp-farming!)
+    const inCampSafePenalty = !e.eventId && this.isPlayerInCampSafeZone();
+    const campPenaltyMult = inCampSafePenalty ? 0.1 : 1.0;
     const dmg = Math.max(
       1,
-      Math.round(rawDmg * sentinelArmorMult * assistMult * (isCrit ? this.stats.critDamageMult : 1.0))
+      Math.round(rawDmg * sentinelArmorMult * assistMult * campPenaltyMult * (isCrit ? this.stats.critDamageMult : 1.0))
     );
-    const effectiveBurnDps = burnDps * sentinelArmorMult * assistMult;
+    const effectiveBurnDps = burnDps * sentinelArmorMult * assistMult * campPenaltyMult;
     e.hp -= dmg;
     e.hitFlash = 0.14;
     if (!isAssistHit) {
@@ -5171,15 +5190,25 @@ export class SoulEngine {
     this.addFloatingText(
       e.x + (Math.random() - 0.5) * 20,
       e.y - e.radius - 8,
-      underleveledSentinel
-        ? `${dmg} (微傷・快逃!)`
-        : isAssistHit
-          ? `${dmg} (${zh ? '協戰30%' : 'Assist 30%'})`
-          : isCrit
-            ? `${dmg}!`
-            : `${dmg}`,
-      underleveledSentinel ? '#ff8a80' : isAssistHit ? '#80d8ff' : isCrit ? '#ffd54f' : '#ffffff',
-      isCrit ? 19 : isAssistHit ? 14 : 15
+      inCampSafePenalty
+        ? `${dmg} (${zh ? '⛺安全區10%' : '⛺Safe 10%'})`
+        : underleveledSentinel
+          ? `${dmg} (微傷・快逃!)`
+          : isAssistHit
+            ? `${dmg} (${zh ? '協戰30%' : 'Assist 30%'})`
+            : isCrit
+              ? `${dmg}!`
+              : `${dmg}`,
+      inCampSafePenalty
+        ? '#b0bec5'
+        : underleveledSentinel
+          ? '#ff8a80'
+          : isAssistHit
+            ? '#80d8ff'
+            : isCrit
+              ? '#ffd54f'
+              : '#ffffff',
+      isCrit && !inCampSafePenalty ? 19 : inCampSafePenalty || isAssistHit ? 13 : 15
     );
     this.spawnBurst(e.x, e.y, isCrit ? '#ffd54f' : isAssistHit ? '#80d8ff' : '#ff8a65', 6, 95);
     this.applyCombatLifesteal(dmg);
@@ -5715,6 +5744,8 @@ export class SoulEngine {
 
   public damagePlayer(rawDmg: number, ignoreInvuln: boolean): void {
     if (this.dead || this.coopDowned || this.save.editorGodTour) return;
+    // Camp Safe Sanctuary: wild monsters & stray projectiles CANNOT harm a player resting inside camp!
+    if (!ignoreInvuln && this.isPlayerInCampSafeZone()) return;
     if (!ignoreInvuln && this.dodgeWindowTimer > 0) {
       this.triggerPerfectDodge();
       return;
