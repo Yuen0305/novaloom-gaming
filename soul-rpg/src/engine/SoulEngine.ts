@@ -2969,6 +2969,10 @@ export class SoulEngine {
     if (this.boss && !this.boss.defeated && this.boss.frostDebuffTimer && this.boss.frostDebuffTimer > 0) {
       this.boss.frostDebuffTimer = Math.max(0, this.boss.frostDebuffTimer - dt);
     }
+    // Boss super-armor poise naturally recovers over time so casual hits can NEVER chain-stagger Bosses!
+    if (this.boss && !this.boss.defeated && !(this.boss.stunTimer && this.boss.stunTimer > 0) && this.boss.poise && this.boss.poise > 0) {
+      this.boss.poise = Math.max(0, this.boss.poise - 14 * dt);
+    }
     if (this.physickRegenTimer > 0) {
       this.physickRegenTimer = Math.max(0, this.physickRegenTimer - dt);
       if (this.save.hp < this.stats.maxHp) {
@@ -5465,13 +5469,14 @@ export class SoulEngine {
       boss.burnDps = Math.max(boss.burnDps, burnDps * stunBreakMult);
     }
 
-    // Apply Steam-grade Poise/Stagger & Bleed/Frostbite buildup on every Boss hit!
+    // Bosses have heavy super-armor: 100% immune to knockback & normal-hit stagger!
+    // ONLY rare Critical Hits (or Perfect Dodge Counters) chip a tiny sliver of Boss poise!
     const syn = getActiveBuildSynergy(this.save);
     const basePoiseHit =
-      (this.lastAttackWasCounter ? 22 : this.comboStep === 2 ? 15 : 8) *
-      (this.save.heroClass === 'knight' ? 1.35 : 1.0) *
-      (syn.hasPoiseRelic ? 1.4 : 1.0) *
-      (syn.hasSet4 ? 1.25 : 1.0);
+      isCrit || this.lastAttackWasCounter
+        ? (this.lastAttackWasCounter ? 18 : 12) *
+          (syn.hasPoiseRelic ? 1.25 : 1.0)
+        : 0;
     const bleedHit = syn.hasBloodRelic ? 22 : 0;
     const frostHit = syn.hasFrostRelic ? 18 : 0;
     this.applyBossPoiseAndStatus(boss, basePoiseHit, bleedHit, frostHit);
@@ -7289,7 +7294,7 @@ export class SoulEngine {
               });
             }
             if (targetBoss && this.boss && (ashDef?.statusEffect === 'frost' || a.ashId === 'ash_void_drake')) {
-              this.applyBossPoiseAndStatus(this.boss, a.ashId === 'ash_void_drake' ? 9 : 4, 0, 9);
+              this.applyBossPoiseAndStatus(this.boss, 0, 0, 9);
             }
           } else if (targetEnemy) {
             this.damageEnemy(targetEnemy, a.attack, a.ashId === 'ash_lion' || a.ashId === 'ash_black_knife' ? Math.round(a.attack * 0.25) : 0);
@@ -7302,11 +7307,11 @@ export class SoulEngine {
               a.ashId === 'ash_knight' || a.ashId === 'ash_bear' || a.ashId === 'ash_sun_golem' || a.ashId === 'ash_black_knife'
             );
             if (a.ashId === 'ash_bear' || a.ashId === 'ash_sun_golem') {
-              this.applyBossPoiseAndStatus(this.boss, a.ashId === 'ash_sun_golem' ? 16 : 11, 0, 0);
+              this.applyBossPoiseAndStatus(this.boss, 0, 0, 0);
             } else if (a.ashId === 'ash_lion' || a.ashId === 'ash_black_knife') {
-              this.applyBossPoiseAndStatus(this.boss, 6, a.ashId === 'ash_black_knife' ? 16 : 11, 0);
+              this.applyBossPoiseAndStatus(this.boss, 0, a.ashId === 'ash_black_knife' ? 16 : 11, 0);
             } else if (ashDef?.statusEffect === 'frost' || a.ashId === 'ash_knight') {
-              this.applyBossPoiseAndStatus(this.boss, 7, 0, 10);
+              this.applyBossPoiseAndStatus(this.boss, 0, 0, 10);
             }
             this.spawnBurst(this.boss.x, this.boss.y, ashDef?.color ?? '#80d8ff', 6, 95);
           }
@@ -7476,27 +7481,27 @@ export class SoulEngine {
     frostAdd: number
   ): void {
     if (boss.defeated) return;
-    if (!boss.maxPoise) boss.maxPoise = 100 + boss.level * 3;
+    if (!boss.maxPoise) boss.maxPoise = 260 + boss.level * 8;
     if (boss.poise === undefined) boss.poise = 0;
     if (boss.bleedMeter === undefined) boss.bleedMeter = 0;
     if (boss.frostMeter === undefined) boss.frostMeter = 0;
 
-    // 1. Poise / Stagger Bar (only fills when Boss isn't already staggered)
+    // 1. High-Threshold Crit-Only Poise Bar (Bosses NEVER get knocked back or chain-staggered by normal attacks!)
     if (!(boss.stunTimer && boss.stunTimer > 0) && poiseAdd > 0) {
       boss.poise = Math.min(boss.maxPoise, boss.poise + poiseAdd);
       if (boss.poise >= boss.maxPoise) {
         boss.poise = 0;
-        boss.stunTimer = 3.5;
-        this.hitLagTimer = 0.022;
-        this.addShake(12);
-        this.spawnBurst(boss.x, boss.y, '#ffea00', 36, 220);
+        boss.stunTimer = 1.8;
+        this.hitLagTimer = 0.02;
+        this.addShake(11);
+        this.spawnBurst(boss.x, boss.y, '#ffea00', 32, 210);
         this.hooks.onPlaySfx('poise_break');
         this.addFloatingText(
           boss.x,
           boss.y - boss.radius - 48,
           this.save.settings.language === 'zh'
-            ? '💥 架勢崩潰・跪地處決！(3.5秒 2× 傷害！)'
-            : '💥 STANCE BROKEN! (3.5s 2x CRIT!)',
+            ? '💥 暴擊破勢！(1.8秒 2× 傷害！)'
+            : '💥 CRIT STANCE BREAK! (1.8s 2x!)',
           '#ffea00',
           20
         );

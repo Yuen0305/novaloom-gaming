@@ -1026,7 +1026,7 @@ describe('SOUL RPG Core Engine & Authentic Mechanics', () => {
     engine.loadZone('evergaol_blood');
     expect(engine.boss?.id).toBe('blood_lord');
     // Blood Lord Phase 2 triggers Triple NIHIL jumpable blood waves!
-    engine.damageBoss(engine.boss!, 250000, 0, true);
+    engine.damageBoss(engine.boss!, 400000, 0, true);
     expect(engine.boss!.phase).toBe(2);
     engine.boss!.attackIndex = 1;
     engine.boss!.aiTimer = 0.01;
@@ -1102,8 +1102,8 @@ describe('SOUL RPG Core Engine & Authentic Mechanics', () => {
     engine.py = boss.y;
     engine.performHoldSkill();
     expect(boss.poise).toBeGreaterThan(40);
-    engine.applyBossPoiseAndStatus(boss, 200, 0, 0);
-    expect(boss.stunTimer).toBe(3.5);
+    engine.applyBossPoiseAndStatus(boss, 500, 0, 0);
+    expect(boss.stunTimer).toBe(1.8);
 
     // 2. Bleed (10% Max HP burst) & Frostbite (8% Max HP burst + 10s +20% vuln debuff) trigger cleanly!
     const hpBeforeBleed = boss.hp;
@@ -2323,8 +2323,17 @@ describe('SOUL RPG Core Engine & Authentic Mechanics', () => {
     const { engine } = createTestEngine(save);
     engine.loadZone('elder_forest');
     expect(engine.boss?.id).toBe('tree_king');
-    // Buffed Boss HP (Classic 2.05x -> 17500 * 2.05 = 35875)
-    expect(engine.boss!.maxHp).toBeGreaterThanOrEqual(35000);
+    // Geometric Boss HP scaling: C (~31.5k) -> B (~52.8k) -> A (2x B ~106.2k) -> S (2x A ~212.4k)
+    expect(engine.boss!.maxHp).toBeGreaterThanOrEqual(30000);
+    engine.loadZone('temple_earth');
+    const bHp = engine.boss!.maxHp; // B-Rank Goliathorn
+    engine.loadZone('temple_fire');
+    const aHp = engine.boss!.maxHp; // A-Rank Cerberus (exact 2x B-Rank!)
+    engine.loadZone('dragon_throne');
+    const sHp = engine.boss!.maxHp; // S-Rank Dragon King (exact 2x A-Rank!)
+    expect(aHp).toBe(bHp * 2);
+    expect(sHp).toBe(aHp * 2);
+    engine.loadZone('elder_forest');
 
     // Berserker skill enters 7.0s cooldown and blocks immediate spamming
     engine.stamina = engine.stats.maxStamina;
@@ -2346,5 +2355,13 @@ describe('SOUL RPG Core Engine & Authentic Mechanics', () => {
     const healed = engine.save.hp - hpBefore;
     expect(healed).toBeGreaterThan(0);
     expect(healed).toBeLessThanOrEqual(24);
+
+    // Bosses ignore non-crit poise buildup (no easy chain-stagger from normal hits!)
+    engine.stats.critChance = 0;
+    engine.boss!.poise = 0;
+    engine.boss!.stunTimer = 0;
+    engine.damageBoss(engine.boss!, 500, 0, true);
+    expect(engine.boss!.poise).toBe(0);
+    expect(engine.boss!.stunTimer).toBe(0);
   });
 });

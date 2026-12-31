@@ -1008,7 +1008,7 @@ export class SoulUI {
         this.bossHpFillEl.classList.toggle('enraged', Boolean(e.boss.enraged));
         const poiseFill = this.hudRoot.querySelector<HTMLElement>('#hud-boss-poise-fill');
         if (poiseFill) {
-          const maxP = e.boss.maxPoise || 100 + e.boss.level * 3;
+          const maxP = e.boss.maxPoise || 260 + e.boss.level * 8;
           const pPct = e.boss.stunTimer && e.boss.stunTimer > 0 ? 100 : Math.min(100, ((e.boss.poise ?? 0) / maxP) * 100);
           poiseFill.style.width = `${pPct}%`;
           poiseFill.classList.toggle('broken', Boolean(e.boss.stunTimer && e.boss.stunTimer > 0));
