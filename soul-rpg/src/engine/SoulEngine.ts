@@ -999,9 +999,13 @@ export class SoulEngine {
         patrolTargetY: y,
         alerted: false,
       };
-      // Global +50% Monster HP boost!
-      e.hp = Math.round(e.hp * 1.5);
+      // Global +50% Monster HP boost; S-Rank Sentinels tuned up so Full S-Rank players hold only ~10% 1v1 edge!
+      const isSRankSentinel = getMonsterGrade(e) === 'S';
+      e.hp = Math.round(e.hp * (isSRankSentinel ? 2.0 : 1.5));
       e.maxHp = e.hp;
+      if (isSRankSentinel) {
+        e.damage = Math.round(e.damage * 1.3);
+      }
       this.enemies.push(e);
       return e;
     }
@@ -1155,9 +1159,14 @@ export class SoulEngine {
         patrolTargetY: y,
         alerted: false,
       };
-      // Global +50% Monster HP boost!
-      e.hp = Math.round(e.hp * 1.5);
+      // Global +50% Monster HP boost; S-Rank Wild Apex Dragons tuned to ~10% below Full S-Rank players!
+      // (Guard Drakes stay calibrated at exact #3 S-Rank twin total = 264k!)
+      const isWildDrake = kind.startsWith('dragon_wild_');
+      e.hp = Math.round(e.hp * (isWildDrake ? 2.0 : 1.5));
       e.maxHp = e.hp;
+      if (isWildDrake) {
+        e.damage = Math.round(e.damage * 1.32);
+      }
       this.enemies.push(e);
       return e;
     }
@@ -1527,12 +1536,12 @@ export class SoulEngine {
         };
         break;
     }
-    // Global +50% Monster HP boost across ALL enemies + S-Rank wild mob tuning (so Full S-Rank players stay slightly stronger than S-Rank wild mobs, not overwhelmingly one-shotting them!)
+    // Global +50% Monster HP boost across ALL enemies; S-Rank wild elites tuned so Full S-Rank players hold ~10% 1v1 edge!
     const isSRankMob = getMonsterGrade(e) === 'S';
-    e.hp = Math.round(e.hp * (isSRankMob ? 1.8 : 1.5));
+    e.hp = Math.round(e.hp * (isSRankMob ? 2.0 : 1.5));
     e.maxHp = e.hp;
     if (isSRankMob) {
-      e.damage = Math.round(e.damage * 1.22);
+      e.damage = Math.round(e.damage * 1.34);
     }
     this.enemies.push(e);
     return e;
