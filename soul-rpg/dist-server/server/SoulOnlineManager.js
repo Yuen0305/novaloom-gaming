@@ -38,6 +38,8 @@ export class SoulOnlineManager {
     byWs = new Map();
     byId = new Map();
     rooms = new Map();
+    zoneMobs = new Map();
+    zoneDeadMobs = new Map();
     httpSessions = new Map();
     tickTimer;
     seq = 1;
@@ -51,6 +53,8 @@ export class SoulOnlineManager {
         this.byWs.clear();
         this.byId.clear();
         this.rooms.clear();
+        this.zoneMobs.clear();
+        this.zoneDeadMobs.clear();
         this.httpSessions.clear();
     }
     /**
@@ -495,6 +499,125 @@ export class SoulOnlineManager {
                 }
             }
             this.broadcastRoomState(room);
+            return;
+        }
+        // Shared Overworld Wild Monster State from Zone Authority Host!
+        if (type === 'zone_mobs_state') {
+            if (p.inDungeonInstance)
+                return;
+            const zone = VALID_ZONES.has(msg.zone) ? msg.zone : p.zone;
+            // Only accept full state snapshots from the current Zone Host (oldest player in this zone)
+            const zonePeers = Array.from(this.byWs.values()).filter((x) => !x.inDungeonInstance && x.zone === zone);
+            if (zonePeers.length === 0 || zonePeers[0].id !== p.id)
+                return;
+            if (!Array.isArray(msg.mobs))
+                return;
+            const now = Date.now();
+            let deadMap = this.zoneDeadMobs.get(zone);
+            if (!deadMap) {
+                deadMap = new Map();
+                this.zoneDeadMobs.set(zone, deadMap);
+            }
+            // Clean expired tombstones (> 15s)
+            for (const [sid, ts] of deadMap.entries()) {
+                if (now - ts > 15_000)
+                    deadMap.delete(sid);
+            }
+            const prevMap = this.zoneMobs.get(zone) ?? new Map();
+            const nextMap = new Map();
+            for (const rawMob of msg.mobs.slice(0, 80)) {
+                if (!rawMob || typeof rawMob !== 'object')
+                    continue;
+                const m = rawMob;
+                const syncId = String(m.syncId || '').slice(0, 48);
+                const kind = String(m.kind || '').slice(0, 32);
+                if (!syncId || !kind)
+                    continue;
+                if (deadMap.has(syncId))
+                    continue;
+                const prev = prevMap.get(syncId);
+                const incomingHp = clampNum(m.hp, 1, 0, 500000);
+                const maxHp = clampNum(m.maxHp, Math.max(1, incomingHp), 1, 500000);
+                if (incomingHp <= 0)
+                    continue;
+                // Preserve lower authoritative HP right after any teammate hit (prevents HP rubber-banding!)
+                const hp = prev && now - prev.lastHitAt < 1400 ? Math.min(prev.hp, incomingHp) : incomingHp;
+                if (hp <= 0)
+                    continue;
+                nextMap.set(syncId, {
+                    syncId,
+                    kind,
+                    x: Math.round(clampNum(m.x, 0, 0, 5800)),
+                    y: Math.round(clampNum(m.y, 0, 0, 4400)),
+                    hp: Math.round(hp),
+                    maxHp: Math.round(maxHp),
+                    facing: Number(clampNum(m.facing, 0, -10, 10).toFixed(2)),
+                    isElite: Boolean(m.isElite),
+                    isSentinel: Boolean(m.isSentinel),
+                    isDragon: Boolean(m.isDragon),
+                    lastHitAt: prev?.lastHitAt ?? 0,
+                });
+            }
+            this.zoneMobs.set(zone, nextMap);
+            return;
+        }
+        // Shared Overworld Wild Monster Hit (Co-op damage & Last-Hit Kill Attribution!)
+        if (type === 'zone_mob_hit') {
+            if (p.inDungeonInstance)
+                return;
+            const zone = VALID_ZONES.has(msg.zone) ? msg.zone : p.zone;
+            const syncId = String(msg.syncId || '').slice(0, 48);
+            const dmg = Math.round(clampNum(msg.dmg, 0, 0, 999999));
+            const burnDps = Math.round(clampNum(msg.burnDps, 0, 0, 50000));
+            if (!syncId || dmg <= 0)
+                return;
+            const now = Date.now();
+            let deadMap = this.zoneDeadMobs.get(zone);
+            if (!deadMap) {
+                deadMap = new Map();
+                this.zoneDeadMobs.set(zone, deadMap);
+            }
+            if (deadMap.has(syncId))
+                return;
+            let map = this.zoneMobs.get(zone);
+            if (!map) {
+                map = new Map();
+                this.zoneMobs.set(zone, map);
+            }
+            const existing = map.get(syncId);
+            const maxHp = existing?.maxHp ?? clampNum(msg.maxHp, dmg, 1, 500000);
+            const reportedHp = clampNum(msg.hpAfter, existing ? existing.hp - dmg : 0, 0, maxHp);
+            const newHp = existing ? Math.max(0, Math.min(existing.hp - dmg, reportedHp)) : Math.max(0, reportedHp);
+            const killed = newHp <= 0;
+            if (existing) {
+                existing.hp = newHp;
+                existing.lastHitAt = now;
+                if (killed) {
+                    map.delete(syncId);
+                    deadMap.set(syncId, now);
+                }
+            }
+            else if (killed) {
+                deadMap.set(syncId, now);
+            }
+            // Broadcast hit/kill to all OTHER players in the same overworld zone!
+            for (const peer of this.byWs.values()) {
+                if (peer.id === p.id || peer.inDungeonInstance || peer.zone !== zone)
+                    continue;
+                this.send(peer.ws, {
+                    type: 'zone_mob_hit_evt',
+                    zone,
+                    syncId,
+                    dmg,
+                    burnDps,
+                    newHp,
+                    maxHp,
+                    byId: p.id,
+                    byName: p.name,
+                    killed,
+                });
+            }
+            return;
         }
     }
     leaveCurrentRoom(p) {
@@ -568,20 +691,53 @@ export class SoulOnlineManager {
                 emoteSeq: p.emoteSeq,
             }));
             let bossPayload;
+            let sharedMobs;
+            const isWorldZone = key.startsWith('world:');
+            const zoneHostId = isWorldZone && list.length > 0 ? list[0].id : null;
             if (key.startsWith('coop:')) {
                 const room = this.rooms.get(key.slice(5));
                 if (room?.boss)
                     bossPayload = room.boss;
             }
+            else if (isWorldZone && list.length > 1 && this.tickCount % 2 === 0) {
+                const zId = key.slice(6);
+                const mobMap = this.zoneMobs.get(zId);
+                if (mobMap && mobMap.size > 0) {
+                    sharedMobs = Array.from(mobMap.values()).map((m) => ({
+                        syncId: m.syncId,
+                        kind: m.kind,
+                        x: m.x,
+                        y: m.y,
+                        hp: m.hp,
+                        maxHp: m.maxHp,
+                        facing: m.facing,
+                        isElite: m.isElite,
+                        isSentinel: m.isSentinel,
+                        isDragon: m.isDragon,
+                    }));
+                }
+            }
             for (const p of list) {
                 const peers = snapshots.filter((s) => s.id !== p.id);
+                const isZoneHost = isWorldZone ? p.id === zoneHostId : false;
                 this.send(p.ws, {
                     type: 'world_sync',
                     onlineCount: totalOnline,
                     zoneCount: list.length,
+                    isZoneHost,
                     peers,
                     boss: bossPayload,
+                    mobs: !isZoneHost ? sharedMobs : undefined,
                 });
+            }
+        }
+        // Clean up empty overworld zone mob caches so fresh visitors start clean
+        if (this.tickCount % 40 === 0) {
+            for (const zId of Array.from(this.zoneMobs.keys())) {
+                if (!buckets.has(`world:${zId}`)) {
+                    this.zoneMobs.delete(zId);
+                    this.zoneDeadMobs.delete(zId);
+                }
             }
         }
         // Periodically refresh online roster (every ~2.6s) and keep HTTP sessions alive for 90s across brief mobile network blips!
