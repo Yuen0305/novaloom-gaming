@@ -555,6 +555,8 @@ export class SoulOnlineManager {
                     isElite: Boolean(m.isElite),
                     isSentinel: Boolean(m.isSentinel),
                     isDragon: Boolean(m.isDragon),
+                    engagedById: prev && now - prev.lastHitAt < 12_000 ? prev.engagedById : null,
+                    engagedByName: prev && now - prev.lastHitAt < 12_000 ? prev.engagedByName : null,
                     lastHitAt: prev?.lastHitAt ?? 0,
                 });
             }
@@ -585,12 +587,30 @@ export class SoulOnlineManager {
                 this.zoneMobs.set(zone, map);
             }
             const existing = map.get(syncId);
-            const maxHp = existing?.maxHp ?? clampNum(msg.maxHp, dmg, 1, 500000);
-            const reportedHp = clampNum(msg.hpAfter, existing ? existing.hp - dmg : 0, 0, maxHp);
-            const newHp = existing ? Math.max(0, Math.min(existing.hp - dmg, reportedHp)) : Math.max(0, reportedHp);
+            const alreadyScaledAssist = Boolean(msg.alreadyScaledAssist);
+            let engagedById = existing && now - existing.lastHitAt < 12_000 ? existing.engagedById : null;
+            let engagedByName = existing && now - existing.lastHitAt < 12_000 ? existing.engagedByName : null;
+            let assisted = alreadyScaledAssist;
+            if (!engagedById) {
+                engagedById = p.id;
+                engagedByName = p.name;
+            }
+            else if (engagedById !== p.id) {
+                assisted = true;
+            }
+            // Assisting friends deal strictly 20%–30% damage so two players can't trivially melt wild monsters!
+            const effectiveDmg = assisted && !alreadyScaledAssist ? Math.max(1, Math.round(dmg * (0.2 + Math.random() * 0.1))) : dmg;
+            const effectiveBurn = assisted && !alreadyScaledAssist ? Math.round(burnDps * 0.25) : burnDps;
+            const maxHp = existing?.maxHp ?? clampNum(msg.maxHp, effectiveDmg, 1, 500000);
+            const reportedHp = clampNum(msg.hpAfter, existing ? existing.hp - effectiveDmg : 0, 0, maxHp);
+            const newHp = existing
+                ? Math.max(0, assisted && !alreadyScaledAssist ? existing.hp - effectiveDmg : Math.min(existing.hp - effectiveDmg, reportedHp))
+                : Math.max(0, reportedHp);
             const killed = newHp <= 0;
             if (existing) {
                 existing.hp = newHp;
+                existing.engagedById = engagedById;
+                existing.engagedByName = engagedByName;
                 existing.lastHitAt = now;
                 if (killed) {
                     map.delete(syncId);
@@ -608,13 +628,16 @@ export class SoulOnlineManager {
                     type: 'zone_mob_hit_evt',
                     zone,
                     syncId,
-                    dmg,
-                    burnDps,
+                    dmg: effectiveDmg,
+                    burnDps: effectiveBurn,
                     newHp,
                     maxHp,
                     byId: p.id,
                     byName: p.name,
                     killed,
+                    assisted,
+                    engagedById,
+                    engagedByName,
                 });
             }
             return;
@@ -714,6 +737,8 @@ export class SoulOnlineManager {
                         isElite: m.isElite,
                         isSentinel: m.isSentinel,
                         isDragon: m.isDragon,
+                        engagedById: m.engagedById,
+                        engagedByName: m.engagedByName,
                     }));
                 }
             }
