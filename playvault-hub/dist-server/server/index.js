@@ -1,4 +1,5 @@
 import express from 'express';
+import crypto from 'node:crypto';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -790,6 +791,34 @@ async function attachSoulOnlineWS() {
             const b = (req.body || {});
             const out = soulAccounts.addFriend(readBearer(req), b.friendId);
             res.status(out.ok ? 200 : 400).json(out);
+        });
+        let restoreConsumed = false;
+        app.post('/api/soul-account/cloud-restore', async (req, res) => {
+            const expectedKey = process.env.SOUL_RESTORE_KEY?.trim();
+            if (!expectedKey) {
+                res.status(404).json({ ok: false, error: 'DISABLED' });
+                return;
+            }
+            if (restoreConsumed) {
+                res.status(410).json({ ok: false, error: 'ALREADY_RESTORED' });
+                return;
+            }
+            const provided = String(req.headers['x-restore-key'] || '').trim();
+            const a = Buffer.from(expectedKey);
+            const b = Buffer.from(provided);
+            if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+                res.status(403).json({ ok: false, error: 'FORBIDDEN' });
+                return;
+            }
+            const result = soulAccounts.mergeAccounts
+                ? soulAccounts.mergeAccounts(req.body)
+                : { total: soulAccounts.importState?.(req.body) ?? 0, restored: 0 };
+            if (cloudStore.isEnabled() && soulAccounts.exportState) {
+                await cloudStore.saveNow('soul_accounts', soulAccounts.exportState());
+            }
+            restoreConsumed = true;
+            console.log(`[SOUL-CLOUD-DB] One-shot cloud restore completed: restored=${result.restored}, total=${result.total}`);
+            res.json({ ok: true, cloudDb: cloudStore.isEnabled() ? 'postgres' : 'local-file', ...result });
         });
         app.post('/api/soul-account/friends/remove', (req, res) => {
             const b = (req.body || {});

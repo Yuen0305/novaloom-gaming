@@ -57,6 +57,13 @@ export class SoulCloudStore {
             return null;
         }
     }
+    /** Awaits an immediate durable upsert to PostgreSQL (used during one-shot restore). */
+    async saveNow(key, payload) {
+        this.enqueueSave(key, payload);
+        const chain = this.writeChains.get(key);
+        if (chain)
+            await chain;
+    }
     /** Serialized per-key write queue so rapid saves never overwrite newer state out of order. */
     enqueueSave(key, payload) {
         if (!this.pool || !this.ready)

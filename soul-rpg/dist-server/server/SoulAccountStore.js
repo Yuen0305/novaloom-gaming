@@ -38,6 +38,35 @@ export class SoulAccountStore {
         };
         return this.db.accounts.length;
     }
+    /** Safely merges backup accounts without overwriting newer/higher-level existing accounts. */
+    mergeAccounts(parsed) {
+        if (!parsed || !Array.isArray(parsed.accounts)) {
+            return { total: this.db.accounts.length, restored: 0 };
+        }
+        let restored = 0;
+        for (const incoming of parsed.accounts) {
+            if (!incoming || typeof incoming.usernameLower !== 'string' || typeof incoming.friendId !== 'string') {
+                continue;
+            }
+            const idx = this.db.accounts.findIndex((a) => a.friendId.toUpperCase() === incoming.friendId.toUpperCase() ||
+                a.usernameLower === incoming.usernameLower);
+            if (idx < 0) {
+                this.db.accounts.push(incoming);
+                restored++;
+            }
+            else if ((incoming.level ?? 0) > (this.db.accounts[idx].level ?? 0)) {
+                this.db.accounts[idx] = incoming;
+                restored++;
+            }
+        }
+        const maxExistingSeq = this.db.accounts.reduce((mx, a) => {
+            const m = /^SOUL-(\d+)$/i.exec(a.friendId);
+            return m ? Math.max(mx, Number(m[1]) + 1) : mx;
+        }, 1001);
+        this.db.nextSeq = Math.max(this.db.nextSeq, typeof parsed.nextSeq === 'number' ? parsed.nextSeq : 1001, maxExistingSeq);
+        this.saveToDisk();
+        return { total: this.db.accounts.length, restored };
+    }
     getAccountCount() {
         return this.db.accounts.length;
     }
