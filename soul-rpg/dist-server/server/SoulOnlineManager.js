@@ -1,6 +1,6 @@
 import { COOP_DUNGEONS, } from '../shared/onlineTypes.js';
-const VALID_CLASSES = new Set(['knight', 'mage', 'archer', 'berserker']);
-const VALID_WEAPONS = new Set(['sword', 'fire_staff', 'bow', 'axe', 'egg_bazooka']);
+const VALID_CLASSES = new Set(['knight', 'mage', 'archer', 'berserker', 'priest', 'assassin']);
+const VALID_WEAPONS = new Set(['sword', 'fire_staff', 'bow', 'axe', 'holy_scepter', 'daggers', 'egg_bazooka']);
 const VALID_ZONES = new Set([
     'ashwood',
     'map_blossom',
