@@ -1,0 +1,18 @@
+{
+  "name": "SOUL · 像素動作 RPG",
+  "short_name": "SOUL RPG",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#141019",
+  "theme_color": "#141019",
+  "icons": [
+    {
+      "src": "./sprites/logo-soul.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
