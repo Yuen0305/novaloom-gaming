@@ -709,6 +709,19 @@ async function attachSoulOnlineWS() {
         ws.on('close', () => manager.handleDisconnect(ws));
         ws.on('error', () => manager.handleDisconnect(ws));
     });
+    // Active 20s server-side WebSocket heartbeat ping so mobile proxies & tunnels NEVER drop idle connections!
+    setInterval(() => {
+        for (const client of wssSoul.clients) {
+            if (client.readyState === 1) {
+                try {
+                    client.ping();
+                }
+                catch {
+                    // ignore
+                }
+            }
+        }
+    }, 20_000);
     app.post('/api/soul-online/poll', (req, res) => {
         if (!manager.handleHttpPoll) {
             res.status(503).json({ error: 'POLL_UNAVAILABLE' });

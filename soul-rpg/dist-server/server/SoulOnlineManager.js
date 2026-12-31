@@ -19,6 +19,7 @@ const VALID_ZONES = new Set([
     'shrine_fox',
     'pyramid_pharaoh',
     'sanctum_necro',
+    'sanctum_mimic',
     'dragon_sanctum',
     'dragon_throne',
 ]);
@@ -216,6 +217,13 @@ export class SoulOnlineManager {
             msg = JSON.parse(raw);
         }
         catch {
+            return;
+        }
+        if (msg.type === 'ping') {
+            const existing = this.byWs.get(ws);
+            if (existing)
+                existing.lastSeen = Date.now();
+            this.send(ws, { type: 'pong', ts: Date.now() });
             return;
         }
         const p = this.getOrCreatePlayer(ws);
@@ -576,11 +584,11 @@ export class SoulOnlineManager {
                 });
             }
         }
-        // Periodically refresh online roster (every ~2.6s) and reap idle HTTP poll sessions (>14s silent)
+        // Periodically refresh online roster (every ~2.6s) and keep HTTP sessions alive for 90s across brief mobile network blips!
         this.tickCount += 1;
         if (this.tickCount % 40 === 0) {
             for (const [sid, s] of this.httpSessions.entries()) {
-                if (now - s.lastPoll > 14_000) {
+                if (now - s.lastPoll > 90_000) {
                     s.ws.readyState = 3;
                     this.handleDisconnect(s.ws);
                     this.httpSessions.delete(sid);
