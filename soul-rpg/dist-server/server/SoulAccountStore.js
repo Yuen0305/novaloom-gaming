@@ -13,11 +13,33 @@ function sanitizeUsername(raw) {
 export class SoulAccountStore {
     filePath;
     db = { nextSeq: 1001, accounts: [] };
+    persistHook = null;
     constructor(filePath = null) {
         this.filePath = filePath;
         if (this.filePath) {
             this.loadFromDisk();
         }
+    }
+    setPersistHook(hook) {
+        this.persistHook = hook;
+    }
+    exportState() {
+        return {
+            nextSeq: this.db.nextSeq,
+            accounts: this.db.accounts,
+        };
+    }
+    importState(parsed) {
+        if (!parsed || !Array.isArray(parsed.accounts))
+            return this.db.accounts.length;
+        this.db = {
+            nextSeq: typeof parsed.nextSeq === 'number' ? parsed.nextSeq : 1001 + parsed.accounts.length,
+            accounts: parsed.accounts,
+        };
+        return this.db.accounts.length;
+    }
+    getAccountCount() {
+        return this.db.accounts.length;
     }
     loadFromDisk() {
         if (!this.filePath)
@@ -38,14 +60,22 @@ export class SoulAccountStore {
         }
     }
     saveToDisk() {
-        if (!this.filePath)
-            return;
-        try {
-            fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
-            fs.writeFileSync(this.filePath, JSON.stringify(this.db, null, 2), 'utf8');
+        if (this.filePath) {
+            try {
+                fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
+                fs.writeFileSync(this.filePath, JSON.stringify(this.db, null, 2), 'utf8');
+            }
+            catch {
+                // ignore disk write error
+            }
         }
-        catch {
-            // ignore disk write error
+        if (this.persistHook) {
+            try {
+                this.persistHook(this.exportState());
+            }
+            catch {
+                // ignore cloud persist trigger error (logged inside hook)
+            }
         }
     }
     generateFriendId() {

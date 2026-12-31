@@ -8,6 +8,7 @@ import path from 'node:path';
 export class SoulAuctionStore {
     filePath;
     state;
+    persistHook = null;
     constructor(filePath) {
         this.filePath = filePath;
         this.state = {
@@ -17,16 +18,27 @@ export class SoulAuctionStore {
         };
         this.load();
     }
+    setPersistHook(hook) {
+        this.persistHook = hook;
+    }
+    exportState() {
+        return this.state;
+    }
+    importState(parsed) {
+        if (!parsed || typeof parsed !== 'object')
+            return;
+        this.state = {
+            nextId: typeof parsed.nextId === 'number' ? parsed.nextId : 1001,
+            listings: Array.isArray(parsed.listings) ? parsed.listings : [],
+            claimableGold: parsed.claimableGold && typeof parsed.claimableGold === 'object' ? parsed.claimableGold : {},
+        };
+    }
     load() {
         try {
             if (fs.existsSync(this.filePath)) {
                 const raw = fs.readFileSync(this.filePath, 'utf8');
                 const parsed = JSON.parse(raw);
-                this.state = {
-                    nextId: typeof parsed.nextId === 'number' ? parsed.nextId : 1001,
-                    listings: Array.isArray(parsed.listings) ? parsed.listings : [],
-                    claimableGold: parsed.claimableGold && typeof parsed.claimableGold === 'object' ? parsed.claimableGold : {},
-                };
+                this.importState(parsed);
             }
         }
         catch {
@@ -40,6 +52,14 @@ export class SoulAuctionStore {
         }
         catch {
             // ignore disk write error
+        }
+        if (this.persistHook) {
+            try {
+                this.persistHook(this.exportState());
+            }
+            catch {
+                // ignore cloud hook trigger error
+            }
         }
     }
     getListings(sellerId) {

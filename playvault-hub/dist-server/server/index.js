@@ -7,6 +7,7 @@ import multer from 'multer';
 import { WebSocketServer } from 'ws';
 import { CATEGORIES } from '../shared/portalTypes.js';
 import { PortalDB } from './db.js';
+import { SoulCloudStore } from './cloudStore.js';
 import { extractGameZipSafely } from './zipExtractor.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -18,6 +19,8 @@ const UPLOADS_DIR = path.join(DATA_DIR, 'uploads');
 fs.mkdirSync(HOSTED_GAMES_DIR, { recursive: true });
 fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 const db = new PortalDB(path.join(DATA_DIR, 'playvault.sqlite'));
+const cloudStore = new SoulCloudStore();
+let soulAccountsRef = null;
 // Live active player heartbeats per game slug (expires after 25s of silence)
 const liveHeartbeats = new Map();
 function recordHeartbeat(slug, clientId) {
@@ -79,7 +82,13 @@ const app = express();
 app.use(express.json({ limit: '1mb' }));
 // ==================== HEALTH ====================
 app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, platform: 'NovaLoom Gaming', time: Date.now() });
+    res.json({
+        ok: true,
+        platform: 'NovaLoom Gaming',
+        time: Date.now(),
+        cloudDb: cloudStore.isEnabled() ? 'postgres' : 'local-file',
+        soulAccounts: soulAccountsRef?.getAccountCount?.() ?? 0,
+    });
 });
 // ==================== GOOGLE SEO: ROBOTS.TXT & DYNAMIC SITEMAP.XML ====================
 function getPublicBaseUrl(req) {
@@ -731,11 +740,25 @@ async function attachSoulOnlineWS() {
         const result = manager.handleHttpPoll(body.sessionId, Array.isArray(body.messages) ? body.messages : []);
         res.json(result);
     });
+    // Initialize optional permanent PostgreSQL cloud storage when DATABASE_URL is configured
+    const cloudDbReady = await cloudStore.init(process.env.DATABASE_URL);
     // Mount Persistent SOUL Player Account + Unique Friend ID + Cloud Save API!
     const acctPath = path.resolve(PROJECT_ROOT, '../soul-rpg/dist-server/server/SoulAccountStore.js');
     if (fs.existsSync(acctPath)) {
         const acctMod = (await import(pathToFileURL(acctPath).href));
         const soulAccounts = new acctMod.SoulAccountStore(path.join(PROJECT_ROOT, 'data', 'soul-accounts.json'));
+        soulAccountsRef = soulAccounts;
+        if (cloudDbReady) {
+            const cloudAccounts = await cloudStore.getJson('soul_accounts');
+            if (cloudAccounts && soulAccounts.importState) {
+                const loaded = soulAccounts.importState(cloudAccounts);
+                console.log(`[SOUL-CLOUD-DB] Hydrated ${loaded} SOUL accounts from PostgreSQL`);
+            }
+            else if ((soulAccounts.getAccountCount?.() ?? 0) > 0 && soulAccounts.exportState) {
+                cloudStore.enqueueSave('soul_accounts', soulAccounts.exportState());
+            }
+            soulAccounts.setPersistHook?.((state) => cloudStore.enqueueSave('soul_accounts', state));
+        }
         const readBearer = (req) => {
             const h = String(req.headers.authorization || '');
             return h.startsWith('Bearer ') ? h.slice(7).trim() : undefined;
@@ -780,6 +803,14 @@ async function attachSoulOnlineWS() {
     if (fs.existsSync(aucPath)) {
         const aucMod = (await import(pathToFileURL(aucPath).href));
         const soulAuctions = new aucMod.SoulAuctionStore(path.join(PROJECT_ROOT, 'data', 'soul-auctions.json'));
+        if (cloudDbReady) {
+            const cloudAuctions = await cloudStore.getJson('soul_auctions');
+            if (cloudAuctions && soulAuctions.importState) {
+                soulAuctions.importState(cloudAuctions);
+                console.log('[SOUL-CLOUD-DB] Hydrated SOUL auction listings from PostgreSQL');
+            }
+            soulAuctions.setPersistHook?.((state) => cloudStore.enqueueSave('soul_auctions', state));
+        }
         app.get('/api/soul-auction/listings', (req, res) => {
             const sid = typeof req.query.sellerId === 'string' ? req.query.sellerId : undefined;
             res.json(soulAuctions.getListings(sid));
