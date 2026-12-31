@@ -1,0 +1,16 @@
+export const CATEGORIES = [
+    { id: 'multiplayer', zh: '多人對戰', en: 'Multiplayer', descZh: '即時連線、開房互鬥與好友合作', descEn: 'Real-time online rooms & co-op' },
+    { id: 'action', zh: '動作格鬥', en: 'Action', descZh: '快節奏操作、忍豆對決與競技場', descEn: 'Fast-paced combat & arena brawls' },
+    { id: 'rpg', zh: '角色扮演', en: 'RPG', descZh: '角色成長、裝備道具與劇情任務', descEn: 'Progression, gear & quests' },
+    { id: 'shooter', zh: '射擊槍戰', en: 'Shooter', descZh: '瞄準射擊、彈幕與生存對決', descEn: 'Aiming, arenas & bullet action' },
+    { id: 'puzzle', zh: '益智解謎', en: 'Puzzle', descZh: '邏輯思考、機關破解與腦力挑戰', descEn: 'Logic, brain teasers & deduction' },
+    { id: 'strategy', zh: '策略塔防', en: 'Strategy', descZh: '運籌帷幄、陣地防守與資源調度', descEn: 'Tactics, tower defense & planning' },
+    { id: 'racing', zh: '競速賽車', en: 'Racing', descZh: '極速飄移、時間挑戰與賽道競逐', descEn: 'Speed, drifting & time trials' },
+    { id: 'party', zh: '派對聚會', en: 'Party', descZh: '歡樂混戰、輕鬆上手的聚會遊戲', descEn: 'Chaotic & fun social games' },
+    { id: 'adventure', zh: '生存冒險', en: 'Adventure', descZh: '探索未知世界、解鎖地圖與生存', descEn: 'Exploration & survival worlds' },
+    { id: 'simulation', zh: '模擬經營', en: 'Simulation', descZh: '打造基地、經營店鋪與養成模擬', descEn: 'Building, tycoon & life sims' },
+    { id: 'rhythm', zh: '音樂節奏', en: 'Rhythm', descZh: '跟著節拍點擊、考驗反應與律動', descEn: 'Beat-synced timing challenges' },
+    { id: 'arcade', zh: '街機休閒', en: 'Arcade', descZh: '隨時來一局的高分挑戰小遊戲', descEn: 'Quick high-score arcade runs' },
+    { id: 'card', zh: '卡牌桌遊', en: 'Card & Board', descZh: '牌組構築、回合對弈與經典桌遊', descEn: 'Deckbuilders & tabletop classics' },
+    { id: 'horror', zh: '恐怖逃脫', en: 'Horror', descZh: '懸疑氛圍、潛行追逐與密室逃脫', descEn: 'Suspense, stealth & escape' },
+];
